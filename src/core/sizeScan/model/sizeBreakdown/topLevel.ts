@@ -78,17 +78,21 @@ export function computeTopLevelTotals(
 }
 
 /**
- * Builds a flat list of candidate directories for each top-level segment.
+ * Builds a flat list of candidate directories for each selected top-level segment.
  * Candidates represent directories with non-zero direct bytes (not recursive totals).
  * @param root - Canonical scan root path.
  * @param directoryMetrics - Collected per-directory metrics.
+ * @param selectedSegments - Visible folders whose details need to be built.
  * @returns Map of candidate directories by top-level segment name.
  */
 export function computeCandidatesByTopLevel(
 	root: CanonicalPath,
 	directoryMetrics: DirectoryMetricsSnapshot,
+	selectedSegments: ReadonlySet<string>,
 ): Map<string, CandidateDirectory[]> {
 	const candidatesBySeg = new Map<string, CandidateDirectory[]>();
+	if (selectedSegments.size === 0) return candidatesBySeg;
+	for (const seg of selectedSegments) candidatesBySeg.set(seg, []);
 
 	for (const dirPath in directoryMetrics) {
 		const metrics = directoryMetrics[dirPath];
@@ -96,12 +100,11 @@ export function computeCandidatesByTopLevel(
 		const seg = getTopLevelSegment(root, dirPath);
 		if (!seg) continue;
 		const list = candidatesBySeg.get(seg);
-		const candidate: CandidateDirectory = {
+		if (!list) continue;
+		list.push({
 			absolutePath: dirPath,
 			totals: DirectoryAggregate.fromTotals(metrics),
-		};
-		if (list) list.push(candidate);
-		else candidatesBySeg.set(seg, [candidate]);
+		});
 	}
 
 	return candidatesBySeg;

@@ -8,7 +8,7 @@ import {
 } from '../../../../shared/contracts/sizeBreakdown';
 import { CanonicalPath } from '../../../shared/pathing/canonicalPath';
 import type { DirectoryMetricsSnapshot } from '../../types';
-import { DirectoryAggregate } from './directoryAggregate';
+import type { DirectoryAggregate } from './directoryAggregate';
 import { selectLeafDirectories } from './leafSelection';
 import { BreakdownSelectionPolicy, type ComputeSizeBreakdownOptions } from './options';
 import { computeCandidatesByTopLevel, computeTopLevelTotals } from './topLevel';
@@ -118,6 +118,35 @@ function buildParentForSegment(params: {
 	};
 }
 
+/** Selects visible folders from totals and summarizes the folders excluded by the policy. */
+function selectParentSegments(
+	totalsBySeg: ReadonlyMap<string, DirectoryAggregate>,
+	policy: BreakdownSelectionPolicy,
+): {
+	shown: Array<[segment: string, totals: DirectoryAggregate]>;
+	hiddenParents?: SizeBreakdownResult['hiddenParents'];
+} {
+	// Root-level files count toward the scan total, but not the folder breakdown.
+	const segments = [...totalsBySeg].filter(
+		([seg, totals]) => seg !== SIZE_BREAKDOWN_ROOT_SEGMENT && !(totals.bytes <= 0 && totals.fileCount <= 0),
+	);
+	segments.sort((a, b) => b[1].bytes - a[1].bytes);
+
+	const totalParentBytes = segments.reduce((sum, [, totals]) => sum + totals.bytes, 0);
+	const firstHiddenIndex = segments.findIndex(([, totals], selectedCount) =>
+		policy.shouldStopBeforeSelecting({ selectedCount, candidateBytes: totals.bytes, parentBytes: totalParentBytes }),
+	);
+	if (firstHiddenIndex === -1) return { shown: segments };
+
+	return {
+		shown: segments.slice(0, firstHiddenIndex),
+		hiddenParents: {
+			count: segments.length - firstHiddenIndex,
+			bytes: segments.slice(firstHiddenIndex).reduce((sum, [, totals]) => sum + totals.bytes, 0),
+		},
+	};
+}
+
 /**
  * Computes the guided size breakdown model used by the metrics webview:
  * a list of top-level segments, each showing a short list of the largest directories,
@@ -127,21 +156,13 @@ function buildParentForSegment(params: {
  */
 export function computeSizeBreakdown(input: ComputeSizeBreakdownInput): SizeBreakdownResult {
 	const { rootPath, directoryMetrics, options } = input;
-
 	const policy = BreakdownSelectionPolicy.fromRaw(options);
 	const root = CanonicalPath.from(rootPath);
-	const totalsBySeg = computeTopLevelTotals(root, directoryMetrics);
-	const candidatesBySeg = computeCandidatesByTopLevel(root, directoryMetrics);
-	const segments = new Set<string>([...totalsBySeg.keys(), ...candidatesBySeg.keys()]);
-
+	const { shown, hiddenParents } = selectParentSegments(computeTopLevelTotals(root, directoryMetrics), policy);
+	const shownSegments = new Set(shown.map(([seg]) => seg));
+	const candidatesBySeg = computeCandidatesByTopLevel(root, directoryMetrics, shownSegments);
 	const parents: SizeBreakdownParent[] = [];
-	for (const seg of segments) {
-		// Root-level direct files are intentionally excluded from the guided breakdown.
-		// They still count toward the overall scan total, but we keep the breakdown focused on top-level folders.
-		if (seg === SIZE_BREAKDOWN_ROOT_SEGMENT) continue;
-
-		const totals = totalsBySeg.get(seg) ?? DirectoryAggregate.empty();
-
+	for (const [seg, totals] of shown) {
 		// Candidates are direct-bytes directories under this top-level segment.
 		const leafEntries = candidatesBySeg.get(seg) ?? [];
 		const parent = buildParentForSegment({
@@ -155,30 +176,5 @@ export function computeSizeBreakdown(input: ComputeSizeBreakdownInput): SizeBrea
 		if (parent) parents.push(parent);
 	}
 
-	parents.sort((a, b) => b.bytes - a.bytes);
-
-	// Filter top-level segments using the same policy that governs leaf selection:
-	// minItemPercent relative to the total, maxItems cap, always keeping the largest.
-	// Parents are already sorted descending, so `i` correctly represents selectedCount.
-	const totalParentBytes = parents.reduce((sum, p) => sum + p.bytes, 0);
-	const shownParents: SizeBreakdownParent[] = [];
-	for (const [i, p] of parents.entries()) {
-		if (
-			policy.shouldStopBeforeSelecting({
-				selectedCount: i,
-				candidateBytes: p.bytes,
-				parentBytes: totalParentBytes,
-			})
-		)
-			break;
-		shownParents.push(p);
-	}
-
-	const hiddenCount = parents.length - shownParents.length;
-	const hiddenParents =
-		hiddenCount > 0
-			? { count: hiddenCount, bytes: parents.slice(shownParents.length).reduce((s, p) => s + p.bytes, 0) }
-			: undefined;
-
-	return { rootPath, parents: shownParents, ...(hiddenParents && { hiddenParents }) };
+	return { rootPath, parents, ...(hiddenParents && { hiddenParents }) };
 }

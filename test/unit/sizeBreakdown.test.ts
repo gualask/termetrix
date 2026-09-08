@@ -123,6 +123,51 @@ test('sizeBreakdown: omits root segment even when root has direct files', () => 
 	assert.equal(result.parents[0]?.bytes, 130);
 });
 
+test('sizeBreakdown: parent cap preserves ties, deep details and hidden totals', () => {
+	const rootPath = path.resolve('repo-root');
+	const srcRoot = path.join(rootPath, 'src');
+	const deepDirectory = path.join(srcRoot, 'a', 'deep');
+	const result = computeSizeBreakdown({
+		rootPath,
+		directoryMetrics: {
+			[rootPath]: { bytes: 10000, fileCount: 1, maxFileBytes: 10000 },
+			[deepDirectory]: { bytes: 600, fileCount: 3, maxFileBytes: 400, maxFileName: 'large.ts' },
+			[path.join(rootPath, 'docs', 'content')]: { bytes: 1000, fileCount: 10, maxFileBytes: 100 },
+			[path.join(srcRoot, 'utils')]: { bytes: 300, fileCount: 2, maxFileBytes: 200 },
+			[srcRoot]: { bytes: 100, fileCount: 1, maxFileBytes: 100 },
+			[path.join(rootPath, 'assets')]: { bytes: 100, fileCount: 1, maxFileBytes: 100 },
+		},
+		options: { minItemPercent: 0, maxItems: 1 },
+	});
+
+	assert.deepEqual(result, {
+		rootPath,
+		parents: [
+			{
+				kind: 'parent',
+				path: 'src',
+				absolutePath: srcRoot,
+				bytes: 1000,
+				fileCount: 6,
+				maxFileBytes: 400,
+				entries: [
+					{
+						kind: 'leafDirectory',
+						path: 'a/deep',
+						absolutePath: deepDirectory,
+						bytes: 600,
+						fileCount: 3,
+						maxFileBytes: 400,
+						maxFileName: 'large.ts',
+					},
+					{ kind: 'others', bytes: 400, fileCount: 3, maxFileBytes: 200, leafDirs: 2 },
+				],
+			},
+		],
+		hiddenParents: { count: 2, bytes: 1100 },
+	});
+});
+
 test('sizeBreakdown policy: clamps invalid ratios and keeps positive thresholds', () => {
 	const policy = BreakdownSelectionPolicy.fromRaw({
 		coverageTarget: 2,
