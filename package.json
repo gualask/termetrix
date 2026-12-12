@@ -3,7 +3,7 @@
   "displayName": "Termetrix",
   "description": "VS Code project metrics in the status bar: project size, size breakdown, LOC by language, selection line count, and terminal shortcut",
   "version": "1.1.1",
-  "packageManager": "pnpm@11.9.0",
+  "packageManager": "pnpm@12.29.0",
   "type": "commonjs",
   "publisher": "gualask",
   "author": {
@@ -127,15 +127,15 @@
     "check:architecture": "node check-architecture.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.4",
-    "@types/node": "22.19.11",
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "22.20.8",
     "@types/vscode": "^1.109.0",
-    "esbuild": "^0.28.1",
-    "knip": "^6.27.0",
-    "preact": "^10.29.7",
+    "esbuild": "^0.28.2",
+    "knip": "^6.55.0",
+    "preact": "^11.3.0",
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "lucide-preact": "^1.24.0"
+    "lucide-preact": "^1.90.0"
   }
 }
