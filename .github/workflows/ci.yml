@@ -5,20 +5,40 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.script }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Static checks do not depend on the OS, so only Linux runs the full chain.
+        include:
+          - { os: ubuntu-latest, script: test }
+          - { os: windows-latest, script: 'test:unit' }
+          - { os: macos-latest, script: 'test:unit' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm test
+      - run: pnpm run ${{ matrix.script }}

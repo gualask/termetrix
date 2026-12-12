@@ -12,6 +12,7 @@ test/**
 out-test/**
 docs/**
 .gitignore
+.gitattributes
 **/*.map
 **/*.ts
 tsconfig*.json
