@@ -12,6 +12,7 @@ export async function startLocScanForPanel(deps: MetricsPanelCommandDeps): Promi
 		error: PANEL_COMMAND_ERRORS.locScan,
 		onBeforeRun: () => deps.sendMessage(createLocScanStartMessage()),
 		run: (rootPath) => deps.locScanner.scan(rootPath),
+		onError: () => deps.sendMessage(createLocScanCancelledMessage()),
 		onSuccess: (result) => deps.sendMessage(result ? createLocResultMessage(result) : createLocScanCancelledMessage()),
 	});
 }

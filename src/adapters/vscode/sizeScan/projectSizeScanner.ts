@@ -36,8 +36,8 @@ export class ProjectSizeScanner {
 			onScanEnd: () => events.onScanEnd(),
 		});
 		this.rootController = new ProjectRootController({
-			onRootChangeScheduled: () => this.cancelCurrentScan(),
 			onRootChanged: (root) => {
+				this.cancelCurrentScan();
 				this._onRootChanged.fire(root);
 				if (shouldAutoScanOnRootChange(configManager.getScanSettings().autoScanMode)) this.backgroundScan(root);
 			},
@@ -63,6 +63,9 @@ export class ProjectSizeScanner {
 	}
 	getCurrentRoot(): string | undefined {
 		return this.rootController.getCurrentRoot();
+	}
+	getCurrentRootLabel(): string | undefined {
+		return this.rootController.getCurrentRootLabel();
 	}
 	isScanInProgress(): boolean {
 		return this.scanner.isScanInProgress();

@@ -19,7 +19,7 @@ import { PanelOverlay } from '../../components/PanelOverlay';
 import { ViewLayout } from '../../components/ViewLayout';
 import { useRelativeTime } from '../../hooks/useRelativeTime';
 import type { ProgressData, SizeBreakdownResult, ViewData } from '../../types';
-import { formatBytes, formatIncompleteReason } from '../../utils';
+import { formatBytes, formatCount, formatIncompleteReason } from '../../utils';
 import { SizeChart } from './SizeChart';
 import { formatLoadingLabel, formatScanSummaryValue } from './sizeFormatters';
 
@@ -45,7 +45,7 @@ export function SizeView({
 	onToggleCollapse,
 }: Props) {
 	const scanResult = viewData.scanResult;
-	const hasRoot = Boolean(scanResult) || viewData.isScanning;
+	const { hasRoot } = viewData;
 	const isRefreshing = viewData.isScanning;
 	const showIncompleteWarning = Boolean(scanResult?.incomplete && !viewData.isScanning);
 	const scannedLabel = useRelativeTime(scanResult?.metadata.endTime);
@@ -78,7 +78,7 @@ export function SizeView({
 							{
 								title: 'Skipped entries',
 								icon: <FolderX size={14} aria-hidden="true" />,
-								content: `${scanResult.skippedCount} skipped (unreadable)`,
+								content: `${formatCount(scanResult.skippedCount)} skipped (unreadable)`,
 							},
 						]
 					: []),
@@ -138,6 +138,8 @@ export function SizeView({
 					</div>
 					{isRefreshing && <PanelOverlay label={loadingLabel} />}
 				</div>
+			) : !scanResult && !viewData.isScanning ? (
+				<EmptyState variant="panel" message="Project size not scanned yet." hint="Use the refresh button to scan." />
 			) : (
 				// No breakdown yet: inline loading with its own height
 				<div class="tmx-breakdown-loading" aria-live="polite">

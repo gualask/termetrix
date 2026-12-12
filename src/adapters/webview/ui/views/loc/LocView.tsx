@@ -8,6 +8,7 @@ import { PanelOverlay } from '../../components/PanelOverlay';
 import { RowButton } from '../../components/RowButton';
 import { ViewLayout } from '../../components/ViewLayout';
 import type { LOCResult } from '../../types';
+import { formatCount } from '../../utils';
 
 const LOC_VISIBLE_LANGUAGES = 3;
 const LOC_VISIBLE_FILES = 3;
@@ -50,7 +51,7 @@ function LocByLanguageSection({ sortedLanguages, totalLines, showAll, onToggleSh
 						<div class="bar-container">
 							<div class="bar" style={{ transform: `scaleX(${percent / 100})` }} />
 						</div>
-						<span class="lang-count">{lines.toLocaleString()}</span>
+						<span class="lang-count">{formatCount(lines)}</span>
 						<span class="lang-percent">{percent.toFixed(1)}%</span>
 					</div>
 				);
@@ -87,7 +88,7 @@ function LocTopFilesSection({ topFiles, onOpenFile, showAll, onToggleShowAll }: 
 					ariaLabel={`Open ${file.path}`}
 				>
 					<span class="file-path">{file.path}</span>
-					<span class="file-lines">{file.lines.toLocaleString()} lines</span>
+					<span class="file-lines">{formatCount(file.lines)} lines</span>
 				</RowButton>
 			))}
 			<ShowMoreButton
@@ -129,9 +130,9 @@ export function LocView({
 }: Props) {
 	const hasData = Boolean(locResult);
 
-	const totalLines = locResult?.totalLines.toLocaleString() ?? '—';
-	const scannedFiles = locResult?.scannedFiles.toLocaleString() ?? '—';
-	const skippedFiles = locResult?.skippedFiles.toLocaleString() ?? '—';
+	const totalLines = locResult ? formatCount(locResult.totalLines) : '—';
+	const scannedFiles = locResult ? formatCount(locResult.scannedFiles) : '—';
+	const skippedFiles = locResult ? formatCount(locResult.skippedFiles) : '—';
 
 	const sortedLanguages = useMemo(
 		() => Object.entries(locResult?.byLanguage ?? {}).sort((a, b) => b[1] - a[1]),

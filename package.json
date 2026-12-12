@@ -38,6 +38,15 @@
     "onStartupFinished"
   ],
   "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Termetrix reads files from disk to measure project size and lines of code."
+    }
+  },
   "contributes": {
     "commands": [
       {
@@ -68,11 +77,13 @@
         "termetrix.autoRefresh.minutes": {
           "type": "number",
           "default": 10,
+          "minimum": 1,
           "description": "Refresh interval in minutes"
         },
         "termetrix.scan.maxDurationSeconds": {
           "type": "number",
           "default": 10,
+          "minimum": 1,
           "description": "Maximum scan duration in seconds (partial results are shown if the limit is reached)"
         },
         "termetrix.scan.autoScanMode": {
@@ -88,6 +99,7 @@
         "termetrix.scan.maxDirectories": {
           "type": "number",
           "default": 50000,
+          "minimum": 1,
           "description": "Maximum number of directories to scan (partial results are shown if the limit is reached)"
         },
         "termetrix.statusBar.showTerminalButton": {
@@ -108,7 +120,7 @@
         "termetrix.panel.autoScanLoc": {
           "type": "boolean",
           "default": true,
-          "description": "Automatically run LOC scan when the Termetrix panel opens"
+          "description": "Automatically run LOC scan when the Termetrix panel opens or the project root changes"
         }
       }
     }

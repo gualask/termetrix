@@ -11,7 +11,9 @@ function onReady(deps: MetricsPanelCommandDeps): void {
 
 	const cached = deps.scanner.getCachedResult(root);
 	// Reflect any in-progress scan (e.g. startup scan still running when the panel opens).
-	deps.sendMessage(createUpdateMessage({ scanResult: cached, isScanning: deps.scanner.isScanInProgress() }));
+	deps.sendMessage(
+		createUpdateMessage({ hasRoot: true, scanResult: cached, isScanning: deps.scanner.isScanInProgress() }),
+	);
 
 	// Send cached breakdown immediately if available (full scan ran before panel opened).
 	const breakdown = deps.scanner.getCachedBreakdown(root);

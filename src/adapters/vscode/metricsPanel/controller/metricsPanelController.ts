@@ -32,30 +32,43 @@ export class MetricsPanelController implements vscode.Disposable {
 				| 'onScanEnd'
 				| 'onRootChanged'
 				| 'getCurrentRoot'
+				| 'getCurrentRootLabel'
 				| 'getCachedResult'
 				| 'getCachedBreakdown'
 				| 'isScanInProgress'
-				| 'cancelCurrentScan'
 			>;
 			locScanner: Pick<LOCScanner, 'cancelCurrentScan'>;
-			view: Pick<MetricsPanelView, 'postMessage'>;
+			view: Pick<MetricsPanelView, 'postMessage' | 'setRootLabel'>;
 			sessionState: MetricsPanelSessionState;
 			commandHandlers: Record<MessageToExtension['command'], MetricsPanelCommandHandler>;
+			shouldAutoScanLoc: () => boolean;
 		},
 	) {}
 
-	reset({ cancelScans = false }: { cancelScans?: boolean } = {}): void {
-		if (cancelScans) {
-			// Stop in-flight scans when the panel is closing to avoid unnecessary IO.
-			this.deps.scanner.cancelCurrentScan();
-			this.deps.locScanner.cancelCurrentScan();
-		}
+	reset(): void {
+		// Only LOC belongs to the panel. The size scan also feeds the status bar and must survive it.
+		this.deps.locScanner.cancelCurrentScan();
 		this.deps.sessionState.clearInternals();
 		this.panelDisposables.clear();
 	}
 
-	attach(panel: { webview: Pick<vscode.Webview, 'onDidReceiveMessage'>; onDidDispose: vscode.Event<void> }): void {
+	attach(panel: {
+		readonly visible: boolean;
+		webview: Pick<vscode.Webview, 'onDidReceiveMessage'>;
+		onDidChangeViewState: vscode.Event<unknown>;
+		onDidDispose: vscode.Event<void>;
+	}): void {
 		this.panelDisposables.clear();
+		this.deps.view.setRootLabel(this.deps.scanner.getCurrentRootLabel());
+
+		// After a root change LOC is recounted only once the panel is visible: switching editors
+		// between folders behind a hidden panel must not read source files for nobody.
+		let isLocOutdated = false;
+		const recountOutdatedLoc = () => {
+			if (!isLocOutdated || !panel.visible) return;
+			isLocOutdated = false;
+			if (this.deps.shouldAutoScanLoc()) void this.deps.commandHandlers.calculateLOC({ command: 'calculateLOC' });
+		};
 
 		// Scanner progress events can be frequent; keep handlers minimal.
 		const scanEvents = new ScannerEventSubscription(this.deps.scanner, {
@@ -70,7 +83,11 @@ export class MetricsPanelController implements vscode.Disposable {
 			if (root) this.deps.sessionState.syncPanelRootPath(root);
 			this.deps.view.postMessage(createNoRootMessage());
 			this.publishSizeState();
+			this.deps.view.setRootLabel(this.deps.scanner.getCurrentRootLabel());
+			isLocOutdated = Boolean(root);
+			recountOutdatedLoc();
 		});
+		const viewStateListener = panel.onDidChangeViewState(recountOutdatedLoc);
 
 		// Track the user's last active editor column so "openFile" doesn't steal focus from the webview.
 		const activeEditorListener = vscode.window.onDidChangeActiveTextEditor((editor) => {
@@ -82,10 +99,17 @@ export class MetricsPanelController implements vscode.Disposable {
 			(message) => void dispatchMetricsPanelWebviewMessage(message, this.deps.commandHandlers),
 		);
 
-		const disposeListener = panel.onDidDispose(() => this.reset({ cancelScans: true }));
+		const disposeListener = panel.onDidDispose(() => this.reset());
 
 		this.panelDisposables.add(
-			vscode.Disposable.from(scanEvents, rootListener, activeEditorListener, webviewMessageListener, disposeListener),
+			vscode.Disposable.from(
+				scanEvents,
+				rootListener,
+				viewStateListener,
+				activeEditorListener,
+				webviewMessageListener,
+				disposeListener,
+			),
 		);
 	}
 
@@ -107,7 +131,9 @@ export class MetricsPanelController implements vscode.Disposable {
 	private publishSizeState(): void {
 		const root = this.deps.scanner.getCurrentRoot();
 		const scanResult = root ? this.deps.scanner.getCachedResult(root) : undefined;
-		this.deps.view.postMessage(createUpdateMessage({ scanResult, isScanning: this.deps.scanner.isScanInProgress() }));
+		this.deps.view.postMessage(
+			createUpdateMessage({ hasRoot: Boolean(root), scanResult, isScanning: this.deps.scanner.isScanInProgress() }),
+		);
 		const breakdown = root ? this.deps.scanner.getCachedBreakdown(root) : undefined;
 		if (breakdown) this.deps.view.postMessage(createBreakdownMessage(breakdown));
 	}

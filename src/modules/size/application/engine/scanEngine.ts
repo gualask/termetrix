@@ -91,10 +91,10 @@ export async function scanProjectSize({
 	};
 
 	logger.info(
-		`Scan completed: ${state.directoriesScanned.toLocaleString()} dirs, ` +
+		`Scan completed: ${state.directoriesScanned} dirs, ` +
 			`${(result.totalBytes / 1024 / 1024).toFixed(1)} MB, ` +
 			`${result.metadata.duration}ms, ` +
-			`skipped: ${state.skippedCount.toLocaleString()} entries` +
+			`skipped: ${state.skippedCount} entries` +
 			`, ${directoryMetricsStore.size()} dir entries`,
 	);
 

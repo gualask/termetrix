@@ -1,6 +1,8 @@
 import type * as vscode from 'vscode';
+import { minutesToTimerIntervalMs } from '../../../../shared/numericValueObjects';
 import { configManager } from '../../support/configManager';
 import { IntervalTimer } from '../../support/intervalTimer';
+import { TERMETRIX_SETTINGS_DEFAULTS } from '../../support/settingsDefaults';
 
 export interface AutoRefreshControllerOptions {
 	isScanning: () => boolean;
@@ -50,7 +52,7 @@ export class AutoRefreshController {
 			return;
 		}
 
-		const intervalMs = minutes * 60 * 1000;
+		const intervalMs = minutesToTimerIntervalMs(minutes, TERMETRIX_SETTINGS_DEFAULTS.autoRefresh.minutes);
 		this.timer.start(intervalMs, () => {
 			if (this.options.isScanning() || !this.options.getCurrentRoot()) return;
 			this.options.refresh();

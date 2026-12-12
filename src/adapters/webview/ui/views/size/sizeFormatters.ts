@@ -1,5 +1,5 @@
 import { SIZE_BREAKDOWN_ROOT_SEGMENT } from '../../../protocol';
-import { formatBytes } from '../../utils';
+import { formatBytes, formatCount } from '../../utils';
 
 export function validateShare(share?: number): { showShare: boolean; clampedShare: number } {
 	const showShare = typeof share === 'number' && Number.isFinite(share);
@@ -17,7 +17,7 @@ export function formatLoadingLabel(
 ): string {
 	if (isScanning) {
 		if (!progressData) return 'Scanning…';
-		return `Scanning… ${formatBytes(progressData.bytesScanned)} (${progressData.directoriesScanned.toLocaleString()} directories)`;
+		return `Scanning… ${formatBytes(progressData.bytesScanned)} (${formatCount(progressData.directoriesScanned)} directories)`;
 	}
 	return 'Preparing…';
 }
@@ -27,6 +27,6 @@ export function formatScanSummaryValue(
 	key: 'directoriesScanned' | 'duration',
 ): string {
 	if (!metadata) return '—';
-	if (key === 'directoriesScanned') return metadata.directoriesScanned.toLocaleString();
+	if (key === 'directoriesScanned') return formatCount(metadata.directoriesScanned);
 	return `${(metadata.duration / 1000).toFixed(1)}s`;
 }

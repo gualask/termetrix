@@ -1,6 +1,6 @@
-import { formatBytes, formatIncompleteReason } from '../../presentation/formatters';
+import { formatBytes, formatCount, formatIncompleteReason } from '../../presentation/formatters';
 
-export { formatBytes, formatIncompleteReason };
+export { formatBytes, formatCount, formatIncompleteReason };
 
 export function formatRelativeTime(endTime: number, now: number): string {
 	const elapsed = now - endTime;

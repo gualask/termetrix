@@ -6,7 +6,7 @@ import type {
 	SizeBreakdownParent,
 	SizeBreakdownResult,
 } from '../../types';
-import { formatBytes } from '../../utils';
+import { formatBytes, formatCount } from '../../utils';
 import { SizeGroupHeader } from './SizeGroupHeader';
 import { SizeTableRow } from './SizeTableRow';
 import { formatBreakdownParentPath } from './sizeFormatters';
@@ -25,7 +25,7 @@ function isOthers(entry: SizeBreakdownLeafDirectory | SizeBreakdownOthers): entr
 // --- Sub-components ---
 
 function buildLeafSubtitle(leaf: SizeBreakdownLeafDirectory): string {
-	const parts: string[] = [`${leaf.fileCount.toLocaleString()} files`];
+	const parts: string[] = [`${formatCount(leaf.fileCount)} files`];
 	if (leaf.fileCount > 0) {
 		parts.push(`avg ${formatBytes(Math.round(leaf.bytes / leaf.fileCount))}`);
 	}
@@ -41,7 +41,7 @@ function OthersRow({ others, parentBytes }: { others: SizeBreakdownOthers; paren
 			<SizeTableRow
 				kind="others"
 				icon={<Ellipsis size={16} />}
-				name={`others (leaf dirs: ${others.leafDirs.toLocaleString()})`}
+				name={`others (leaf dirs: ${formatCount(others.leafDirs)})`}
 				size={others.bytes}
 				fileCount={others.fileCount}
 				maxFileBytes={others.maxFileBytes}

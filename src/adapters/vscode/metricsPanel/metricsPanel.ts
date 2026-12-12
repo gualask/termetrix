@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { LOCScanner } from '../../../modules/loc/api';
 import type { ProjectSizeScanner } from '../sizeScan/projectSizeScanner';
+import { configManager } from '../support/configManager';
 import { createMetricsPanelCommandHandlers, type MetricsPanelCommandDeps } from './commands/metricsPanelCommands';
 import { MetricsPanelController } from './controller/metricsPanelController';
 import { MetricsPanelSessionState } from './state/metricsPanelSessionState';
@@ -34,6 +35,7 @@ export class MetricsPanel implements vscode.Disposable {
 			view: this.view,
 			sessionState: this.sessionState,
 			commandHandlers: this.commandHandlers,
+			shouldAutoScanLoc: () => configManager.getPanelConfig().autoScanLoc,
 		});
 	}
 
@@ -84,7 +86,6 @@ export class MetricsPanel implements vscode.Disposable {
 	 * @returns void
 	 */
 	dispose(): void {
-		this.locScanner.cancelCurrentScan();
 		this.controller.dispose();
 		this.view.dispose();
 	}

@@ -17,9 +17,14 @@ export class MetricsPanelView {
 		return Boolean(this.panel);
 	}
 
-	/** Brings the panel into view without stealing focus from the active editor. */
+	/** Focuses the panel in the column it already occupies: passing a column would move it there. */
 	reveal(): void {
-		this.panel?.reveal(vscode.ViewColumn.Beside);
+		this.panel?.reveal();
+	}
+
+	/** Shows which workspace folder the metrics refer to, or the plain title when there is only one. */
+	setRootLabel(label: string | undefined): void {
+		if (this.panel) this.panel.title = label ? `${METRICS_PANEL_TITLE}: ${label}` : METRICS_PANEL_TITLE;
 	}
 
 	/**

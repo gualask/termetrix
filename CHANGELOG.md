@@ -7,14 +7,28 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 
 ### Added
 - LOC counting for Astro, Clojure, Dart, Elixir, F#, GraphQL, Groovy, Haskell, Julia, Lua, Objective-C, PowerShell, Protocol Buffers, R, Solidity, Terraform, Visual Basic and Zig, plus the `.mts`, `.cts`, `.kts`, `.cxx`, `.hh`, `.hxx` and `.zsh` extensions
+- With several workspace folders open, the panel title and the status bar tooltip name the folder the metrics refer to
+- The extension now works in Restricted Mode
+- Each status bar item can be hidden individually from the status bar menu
 
 ### Changed
 - Faster LOC scans, especially in projects with many `.gitignore` rules
+- LOC is recounted when the project root changes while the panel is open (`termetrix.panel.autoScanLoc`)
+- The status bar tooltip shows the date and time of the last scan
+- Numbers use the same format everywhere, independently of the system locale
+- The extension is disabled in virtual workspaces, where there are no files on disk to measure
 - Reduced size-breakdown processing by preparing details only for folders selected for display
 - Raised the minimum supported version to VS Code 1.125, which runs extensions on Node.js 24
-- The extension now ships as an ES module
 
 ### Fixed
+- The panel reported "No workspace folder open" and hid the refresh button when the project had not been scanned yet or the first scan was cancelled
+- The status bar tooltip kept reporting the last scan as "just now"
+- No project was detected when VS Code started with a file outside the workspace in focus
+- Moving quickly between workspace folders could select the wrong one or leave it without a size
+- Closing the panel cancelled the size scan shown in the status bar
+- Clicking the status bar item while the panel was open could move it to another column
+- A failed "open file" hid the progress of a running LOC scan
+- `termetrix.autoRefresh.minutes` set to 0, or to a very large value, rescanned continuously
 - LOC follows git for `.gitignore` patterns with character classes (`[Oo]bj/`), `**/`, inner separators (`docs/build`) and escaped `\!`
 - On Windows, LOC included nested `node_modules`, `dist` and other default-excluded folders
 - An unpaired quote, as in JSX text or Rust lifetimes, altered comment detection in the rest of the file

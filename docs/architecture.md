@@ -51,7 +51,7 @@ These rules concern dependencies, not execution placement: both scanning applica
 
 The VS Code size adapter supplies workspace roots, automatic refresh triggers and throttled editor events. The panel controller publishes Size updates through the same completion subscription for manual and background scans. Commands request scans; they do not publish a second copy of the result.
 
-Panel state owns pending UI requests and preferred editor placement. Closing/resetting the panel or changing roots invalidates those requests. The webview reducer owns the displayed projection and local interaction state remains in its hooks.
+Panel state owns pending UI requests and preferred editor placement. Closing/resetting the panel or changing roots invalidates those requests. Closing the panel also cancels LOC, but not the size scan, which feeds the status bar too. After a root change LOC is recounted only once the panel is visible. The webview reducer owns the displayed projection and local interaction state remains in its hooks.
 
 Scan policy and product trade-offs are recorded in [decisions](decisions.md).
 

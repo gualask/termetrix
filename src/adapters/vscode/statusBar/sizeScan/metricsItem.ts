@@ -18,7 +18,8 @@ export class MetricsStatusBarItem implements vscode.Disposable {
 	private readonly renderer = new MetricsStatusBarRenderer(formatBytes);
 
 	constructor(private readonly scanner: ProjectSizeScanner) {
-		this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 999);
+		this.statusBarItem = vscode.window.createStatusBarItem('termetrix.metrics', vscode.StatusBarAlignment.Left, 999);
+		this.statusBarItem.name = 'Termetrix: Project Size';
 		this.statusBarItem.command = COMMAND_IDS.openMetricsPanel;
 
 		const scannerSubscription = this.createScannerSubscription();
@@ -52,6 +53,7 @@ export class MetricsStatusBarItem implements vscode.Disposable {
 
 		const { text, tooltip } = this.renderer.render({
 			rootPath,
+			rootLabel: this.scanner.getCurrentRootLabel(),
 			scanResult,
 			isScanning: this.isScanning,
 			progress: this.currentProgress,

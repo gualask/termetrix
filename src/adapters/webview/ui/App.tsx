@@ -26,7 +26,7 @@ export function App() {
 				<LocView
 					locResult={loc.result}
 					isCalculating={loc.isCalculating}
-					hasRoot={Boolean(size.viewData.scanResult) || size.viewData.isScanning}
+					hasRoot={size.viewData.hasRoot}
 					onRefreshOrCancel={loc.actions.cancelOrRecalculate}
 					onOpenFile={loc.actions.openFile}
 					isCollapsed={loc.isCollapsed}

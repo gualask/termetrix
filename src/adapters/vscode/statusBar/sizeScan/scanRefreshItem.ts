@@ -19,7 +19,8 @@ export class ScanRefreshStatusBarItem implements vscode.Disposable {
 	 */
 	constructor(scanner: ProjectSizeScanner) {
 		// Sits immediately to the right of the metrics item (priority 999).
-		this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 998);
+		this.statusBarItem = vscode.window.createStatusBarItem('termetrix.refresh', vscode.StatusBarAlignment.Left, 998);
+		this.statusBarItem.name = 'Termetrix: Refresh';
 
 		const subscription = new ScannerEventSubscription(scanner, {
 			onScanStart: () => this.setScanning(true),

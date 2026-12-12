@@ -13,7 +13,12 @@ export class SelectionLinesStatusBarItem implements vscode.Disposable {
 
 	constructor() {
 		// Editor-context item: keep it on the right, near other contextual actions.
-		this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 1001);
+		this.statusBarItem = vscode.window.createStatusBarItem(
+			'termetrix.selectionLines',
+			vscode.StatusBarAlignment.Right,
+			1001,
+		);
+		this.statusBarItem.name = 'Termetrix: Selected Lines';
 		this.statusBarItem.tooltip = 'Selected lines';
 
 		this.selectionTracker.initializeFrom(vscode.window.activeTextEditor);

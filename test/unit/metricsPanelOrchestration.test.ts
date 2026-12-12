@@ -150,3 +150,12 @@ test('panel requests: errors from an obsolete root cannot overwrite the current 
 		['locScanStart'],
 	);
 });
+
+test('panel requests: a failed LOC scan reports the error and ends the calculation', async () => {
+	const h = harness({ locScan: () => Promise.reject(new Error('unreadable')) });
+	await startLocScanForPanel(h.deps);
+	assert.deepEqual(
+		h.messages.map((m) => m.type),
+		['locScanStart', 'error', 'locScanCancelled'],
+	);
+});

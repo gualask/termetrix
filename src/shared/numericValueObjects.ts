@@ -58,6 +58,19 @@ export function secondsToDurationMs(value: number | undefined, fallbackSeconds: 
 	return (seconds * 1000) as DurationMs;
 }
 
+/** Longest delay accepted by Node.js timers; a larger one silently becomes 1 ms. */
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
+
+/**
+ * Creates a timer interval from a minutes value: at least one minute, at most what a timer can hold.
+ * @param value - Interval in minutes.
+ * @param fallbackMinutes - Fallback minutes when `value` is non-finite.
+ */
+export function minutesToTimerIntervalMs(value: number | undefined, fallbackMinutes: number): DurationMs {
+	const minutes = toPositiveInt(value, fallbackMinutes);
+	return Math.min(minutes * 60 * 1000, MAX_TIMER_DELAY_MS) as DurationMs;
+}
+
 /**
  * Creates a `ConcurrencyLimit` from `value`, clamped to `[min, max]`.
  * All bounds are normalised: `min` is at least `1`, `max` is at least `min`.

@@ -33,7 +33,7 @@ export function createLocResultMessage(result: LOCResult): MessageFromExtension 
 	return { type: 'locResult', data: result };
 }
 
-/** Creates a `locScanCancelled` message signalling that the LOC scan was cancelled. */
+/** Creates a `locScanCancelled` message signalling that the LOC scan ended without a result. */
 export function createLocScanCancelledMessage(): MessageFromExtension {
 	return { type: 'locScanCancelled' };
 }
@@ -58,16 +58,19 @@ export function createBreakdownMessage(breakdown: SizeBreakdownResult): MessageF
 
 /**
  * Creates an `update` message reflecting the latest scan result and scanning state.
+ * @param params.hasRoot - Whether a project root is available.
  * @param params.scanResult - Most recent scan result (may be undefined before any scan).
  * @param params.isScanning - Whether a scan is currently in progress.
  */
 export function createUpdateMessage(params: {
+	hasRoot: boolean;
 	scanResult: ScanResult | undefined;
 	isScanning: boolean;
 }): MessageFromExtension {
 	return {
 		type: 'update',
 		data: {
+			hasRoot: params.hasRoot,
 			scanResult: params.scanResult,
 			isScanning: params.isScanning,
 		},

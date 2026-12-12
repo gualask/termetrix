@@ -2,7 +2,6 @@ import * as vscode from 'vscode';
 import { ScanRoot } from '../../../../shared/pathing/scanRoot';
 
 export interface ProjectRootControllerOptions {
-	onRootChangeScheduled?: () => void;
 	onRootChanged: (rootPath: string) => void;
 }
 
@@ -21,18 +20,14 @@ export class ProjectRootController {
 	constructor(private options: ProjectRootControllerOptions) {}
 
 	/**
-	 * Initializes the root from the current active editor, falling back to the first workspace folder.
+	 * Initializes the root from the current active editor, falling back to the first workspace folder
+	 * when no editor is active or its document is outside the workspace (untitled, user settings, ...).
 	 * @returns void
 	 */
 	initializeFromActiveEditor(): void {
 		const editor = vscode.window.activeTextEditor;
-		if (!editor) {
-			// Fallback: when no editor is active, default to the first workspace folder.
-			this.currentRoot = ScanRoot.fromPath(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath);
-			return;
-		}
-
-		this.currentRoot = ScanRoot.fromPath(this.getRootForEditor(editor));
+		const editorRoot = editor && this.getRootForEditor(editor);
+		this.currentRoot = ScanRoot.fromPath(editorRoot ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath);
 	}
 
 	/**
@@ -44,6 +39,16 @@ export class ProjectRootController {
 	}
 
 	/**
+	 * Returns the current workspace folder name when several folders are open.
+	 * With a single folder the name adds nothing, so consumers get `undefined`.
+	 */
+	getCurrentRootLabel(): string | undefined {
+		const folders = vscode.workspace.workspaceFolders ?? [];
+		if (folders.length < 2) return undefined;
+		return folders.find((folder) => ScanRoot.fromPath(folder.uri.fsPath)?.equals(this.currentRoot))?.name;
+	}
+
+	/**
 	 * Handles active editor changes and emits a debounced root change when needed.
 	 * @param editor - Active editor.
 	 * @param debounceMs - Debounce time in milliseconds.
@@ -52,16 +57,15 @@ export class ProjectRootController {
 	handleEditorChange(editor: vscode.TextEditor, debounceMs: number): void {
 		const newRoot = ScanRoot.fromPath(this.getRootForEditor(editor));
 
-		if (!newRoot || this.currentRoot?.equals(newRoot)) return;
+		// An editor outside the workspace says nothing about the root: keep the current or pending one.
+		if (!newRoot) return;
 
-		// Let callers cancel work early (useful when scans are already in-flight).
-		this.options.onRootChangeScheduled?.();
-
-		if (this.debounceTimer) {
-			clearTimeout(this.debounceTimer);
-		}
+		// The latest editor decides: going back to the current root withdraws a pending switch.
+		this.clearPendingSwitch();
+		if (this.currentRoot?.equals(newRoot)) return;
 
 		this.debounceTimer = setTimeout(() => {
+			this.debounceTimer = undefined;
 			// Only commit the new root after the editor settles to avoid thrashing on fast switches.
 			this.currentRoot = newRoot;
 			this.options.onRootChanged(newRoot.path);
@@ -73,7 +77,10 @@ export class ProjectRootController {
 	 * @returns void
 	 */
 	dispose(): void {
-		if (!this.debounceTimer) return;
+		this.clearPendingSwitch();
+	}
+
+	private clearPendingSwitch(): void {
 		clearTimeout(this.debounceTimer);
 		this.debounceTimer = undefined;
 	}

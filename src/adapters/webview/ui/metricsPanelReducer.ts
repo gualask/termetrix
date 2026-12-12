@@ -14,7 +14,7 @@ type MetricsPanelAction = { type: 'message'; message: MessageFromExtension } | {
 
 export const initialMetricsPanelState: MetricsPanelInternalState = {
 	isReady: false,
-	viewData: { isScanning: false, scanResult: undefined },
+	viewData: { hasRoot: false, isScanning: false, scanResult: undefined },
 	locResult: null,
 	isCalculatingLOC: false,
 	breakdown: null,
@@ -36,7 +36,7 @@ function beginSizeScan(state: MetricsPanelInternalState): MetricsPanelInternalSt
 	return clearProgressData({
 		...state,
 		viewData: {
-			...state.viewData,
+			hasRoot: true,
 			isScanning: true,
 			// Clear incomplete state while preserving the last completed result and breakdown.
 			scanResult: scanResult ? { ...scanResult, incomplete: false, incompleteReason: undefined } : undefined,
@@ -66,7 +66,7 @@ function clearWorkspaceMetrics(state: MetricsPanelInternalState): MetricsPanelIn
 	return {
 		...state,
 		isReady: true,
-		viewData: { isScanning: false, scanResult: undefined },
+		viewData: { hasRoot: false, isScanning: false, scanResult: undefined },
 		breakdown: null,
 		progressData: null,
 		isCalculatingLOC: false,
@@ -96,7 +96,8 @@ function reducePanelMessage(
 		case 'deepScanResult':
 			return { ...state, breakdown: message.data };
 		case 'error':
-			return { ...state, error: message.data, isCalculatingLOC: false };
+			// Any command can fail: scan state changes only through the scan's own messages.
+			return { ...state, error: message.data };
 		default:
 			return state;
 	}

@@ -24,6 +24,8 @@ export type {
 export { SIZE_BREAKDOWN_ROOT_SEGMENT } from '../../modules/size/contracts/sizeBreakdown';
 
 export interface ViewData {
+	/** Whether a project root exists, independently of having scanned it. */
+	hasRoot: boolean;
 	isScanning: boolean;
 	scanResult?: ScanResult;
 }
@@ -44,6 +46,7 @@ export type MessageFromExtension =
 	| { type: 'noRoot' }
 	| { type: 'locScanStart' }
 	| { type: 'locResult'; data: LOCResult }
+	/** The LOC scan ended without a result (cancelled or failed). */
 	| { type: 'locScanCancelled' }
 	| { type: 'deepScanResult'; data: SizeBreakdownResult }
 	| { type: 'error'; data: ErrorData };

@@ -1,10 +1,12 @@
 import * as vscode from 'vscode';
-import { formatIncompleteReason } from '../../../presentation/formatters';
+import { formatCount, formatIncompleteReason } from '../../../presentation/formatters';
 import { SCANNING_PROJECT_LABEL } from '../../support/constants';
 import type { ProgressData, ScanResult } from '../../types';
 
 export type MetricsStatusBarRenderInput = {
 	rootPath: string | undefined;
+	/** Workspace folder name, set only when the workspace holds several folders. */
+	rootLabel?: string;
 	scanResult: ScanResult | undefined;
 	isScanning: boolean;
 	progress: ProgressData | undefined;
@@ -15,6 +17,10 @@ export type MetricsStatusBarRenderOutput = {
 	tooltip: string | vscode.MarkdownString;
 };
 
+function formatDateTime(timestamp: number): string {
+	return new Date(timestamp).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
+}
+
 /**
  * Renders metrics status bar content from current scan state.
  * Single responsibility: status bar text/tooltip formatting.
@@ -23,58 +29,36 @@ export class MetricsStatusBarRenderer {
 	constructor(private readonly formatBytes: (bytes: number) => string) {}
 
 	render(input: MetricsStatusBarRenderInput): MetricsStatusBarRenderOutput {
-		const { rootPath, scanResult, isScanning, progress } = input;
+		const { rootPath, rootLabel, scanResult, isScanning, progress } = input;
 
 		if (!rootPath) {
 			return { text: '$(database) —', tooltip: 'No project root detected' };
 		}
 
 		if (isScanning) return this.renderWithProgress(progress);
-		return this.renderIdle(scanResult);
-	}
-
-	/**
-	 * Formats a timestamp into a human-readable "time ago" string.
-	 * @param timestamp - Epoch timestamp in milliseconds.
-	 * @returns Human-readable time ago string (e.g., "2 minutes ago").
-	 */
-	private formatTimeAgo(timestamp: number): string {
-		const now = Date.now();
-		const diffSeconds = Math.floor((now - timestamp) / 1000);
-
-		if (diffSeconds < 10) return 'just now';
-		if (diffSeconds < 60) return `${diffSeconds} seconds ago`;
-
-		const diffMinutes = Math.floor(diffSeconds / 60);
-		if (diffMinutes === 1) return '1 minute ago';
-		if (diffMinutes < 60) return `${diffMinutes} minutes ago`;
-
-		const diffHours = Math.floor(diffMinutes / 60);
-		if (diffHours === 1) return '1 hour ago';
-		if (diffHours < 24) return `${diffHours} hours ago`;
-
-		const diffDays = Math.floor(diffHours / 24);
-		if (diffDays === 1) return '1 day ago';
-		return `${diffDays} days ago`;
+		return this.renderIdle(scanResult, rootLabel);
 	}
 
 	/**
 	 * Creates a rich tooltip with detailed scan information.
 	 * @param scanResult - Last completed scan result.
+	 * @param rootLabel - Workspace folder name, when several folders are open.
 	 * @returns Rich MarkdownString tooltip.
 	 */
-	private createRichTooltip(scanResult: ScanResult): vscode.MarkdownString {
+	private createRichTooltip(scanResult: ScanResult, rootLabel: string | undefined): vscode.MarkdownString {
 		const tooltip = new vscode.MarkdownString();
+
+		if (rootLabel) tooltip.appendMarkdown('**Folder**: ').appendText(rootLabel).appendMarkdown('\n\n');
 
 		// Header with project size
 		tooltip.appendMarkdown(`**Project Size**: ${this.formatBytes(scanResult.totalBytes)}\n\n`);
 
 		// Scan metadata
-		const timeAgo = this.formatTimeAgo(scanResult.metadata.endTime);
-		tooltip.appendMarkdown(`**Last scan**: ${timeAgo}\n\n`);
+		// Absolute time: the tooltip is built once per scan, so a relative age would freeze at "just now".
+		tooltip.appendMarkdown(`**Last scan**: ${formatDateTime(scanResult.metadata.endTime)}\n\n`);
 
 		// Scan details
-		tooltip.appendMarkdown(`**Directories**: ${scanResult.metadata.directoriesScanned.toLocaleString()}\n\n`);
+		tooltip.appendMarkdown(`**Directories**: ${formatCount(scanResult.metadata.directoriesScanned)}\n\n`);
 		tooltip.appendMarkdown(`**Duration**: ${(scanResult.metadata.duration / 1000).toFixed(1)}s\n\n`);
 
 		// Warning for incomplete scans
@@ -84,7 +68,7 @@ export class MetricsStatusBarRenderer {
 
 		// Skipped directories info
 		if (scanResult.skippedCount > 0) {
-			tooltip.appendMarkdown(`$(info) Skipped ${scanResult.skippedCount} unreadable entries\n\n`);
+			tooltip.appendMarkdown(`$(info) Skipped ${formatCount(scanResult.skippedCount)} unreadable entries\n\n`);
 		}
 
 		// Call to action
@@ -102,7 +86,7 @@ export class MetricsStatusBarRenderer {
 		};
 	}
 
-	private renderIdle(scanResult: ScanResult | undefined): MetricsStatusBarRenderOutput {
+	private renderIdle(scanResult: ScanResult | undefined, rootLabel: string | undefined): MetricsStatusBarRenderOutput {
 		if (!scanResult) {
 			return {
 				text: '$(database) —',
@@ -115,7 +99,7 @@ export class MetricsStatusBarRenderer {
 
 		return {
 			text,
-			tooltip: this.createRichTooltip(scanResult),
+			tooltip: this.createRichTooltip(scanResult, rootLabel),
 		};
 	}
 }

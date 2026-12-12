@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+	minutesToTimerIntervalMs,
 	secondsToDurationMs,
 	toBoundedRatio,
 	toConcurrencyLimit,
@@ -25,6 +26,15 @@ test('numericValueObjects: secondsToDurationMs converts normalized seconds to mi
 	assert.equal(secondsToDurationMs(2.9, 10), 2000);
 	assert.equal(secondsToDurationMs(0, 10), 1000);
 	assert.equal(secondsToDurationMs(Number.NaN, 10), 10000);
+});
+
+test('numericValueObjects: minutesToTimerIntervalMs never yields an interval that fires continuously', () => {
+	assert.equal(minutesToTimerIntervalMs(10, 5), 600_000);
+	assert.equal(minutesToTimerIntervalMs(0, 10), 60_000);
+	assert.equal(minutesToTimerIntervalMs(-3, 10), 60_000);
+	assert.equal(minutesToTimerIntervalMs(Number.NaN, 10), 600_000);
+	// Node.js turns any delay above 2^31 - 1 into 1 ms.
+	assert.equal(minutesToTimerIntervalMs(1_000_000, 10), 2 ** 31 - 1);
 });
 
 test('numericValueObjects: toConcurrencyLimit applies bounded fallback and clamp', () => {

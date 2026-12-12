@@ -1,4 +1,4 @@
-import { formatBytes } from '../../utils';
+import { formatBytes, formatCount } from '../../utils';
 import { validateShare } from './sizeFormatters';
 
 type SizeMetricVariant = 'total' | 'parent';
@@ -41,7 +41,7 @@ export function buildSizeMetricTooltipLines(props: SizeMetricInfo): string[] {
 	}
 
 	if (showStats) {
-		lines.push(`Files: ${fileCount!.toLocaleString()}`);
+		lines.push(`Files: ${formatCount(fileCount!)}`);
 		lines.push(`Avg: ${formatBytes(avgBytes)}`);
 		lines.push(`Max: ${maxText}`);
 	}

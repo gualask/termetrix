@@ -14,7 +14,8 @@ import { EventEmitter } from '../support/vscode';
 
 const ROOT = path.resolve('workspace/a');
 
-function panelHarness(fs: FsPort) {
+function panelHarness(fs: FsPort, { autoScanLoc = false } = {}) {
+	let rootLabel: string | undefined;
 	const size = new SizeScanner({ fs, getConfig: () => ({ ...SIZE_SCAN_DEFAULTS }) });
 	const start = new EventEmitter<string>();
 	const progress = new EventEmitter<ProgressData>();
@@ -33,6 +34,7 @@ function panelHarness(fs: FsPort) {
 		onRootChanged: rootChanged.event,
 		scan: (override?: string) => size.scan(override ?? root),
 		getCurrentRoot: () => root,
+		getCurrentRootLabel: () => path.basename(root),
 		getCachedResult: (root: string) => size.getCachedResult(root),
 		getCachedBreakdown: (root: string) => size.getCachedBreakdown(root),
 		isScanInProgress: () => size.isScanInProgress(),
@@ -58,18 +60,35 @@ function panelHarness(fs: FsPort) {
 		scanner,
 		locScanner,
 		sessionState,
-		view: { postMessage: sendMessage },
+		view: {
+			postMessage: sendMessage,
+			setRootLabel: (label) => {
+				rootLabel = label;
+			},
+		},
 		commandHandlers: handlers,
+		shouldAutoScanLoc: () => autoScanLoc,
 	});
-	controller.attach({
+	const viewState = new EventEmitter<void>();
+	const closed = new EventEmitter<void>();
+	const panel = {
+		visible: true,
 		webview: { onDidReceiveMessage: new EventEmitter<unknown>().event },
-		onDidDispose: new EventEmitter<void>().event,
-	});
+		onDidChangeViewState: viewState.event,
+		onDidDispose: closed.event,
+	};
+	controller.attach(panel);
 	return {
 		size,
 		handlers,
 		messages,
 		getState: () => state,
+		getRootLabel: () => rootLabel,
+		setVisible: (visible: boolean) => {
+			panel.visible = visible;
+			viewState.fire();
+		},
+		close: () => closed.fire(),
 		setRoot: (next: string) => {
 			root = next;
 			rootChanged.fire(root);
@@ -126,7 +145,80 @@ test('panel integration: background scans publish through the same path, and roo
 	h.setRoot(next);
 	assert.equal(h.getState().locResult, null);
 	assert.equal(h.getState().viewData.scanResult, undefined);
+	assert.equal(h.getState().viewData.hasRoot, true);
+	assert.equal(h.getRootLabel(), 'b');
 	await h.size.scan(next);
 	assert.equal(h.getState().viewData.scanResult?.rootPath, next);
 	assert.equal(h.getState().breakdown?.rootPath, next);
+});
+
+/** A filesystem whose size scan blocks on the first stat until released. */
+function blockedStatFs() {
+	const entered = deferred<void>();
+	const stat = deferred<{ size: number }>();
+	const fs = fileFs({
+		stat: async () => {
+			entered.resolve();
+			return stat.promise;
+		},
+	});
+	return { fs, entered: entered.promise, release: () => stat.resolve({ size: 42 }) };
+}
+
+test('panel integration: cancelling the first scan keeps the project root available', async (t) => {
+	const { fs, entered, release } = blockedStatFs();
+	const h = panelHarness(fs);
+	t.after(h.dispose);
+	const refresh = h.handlers.refresh({ command: 'refresh' });
+	await entered;
+	await h.handlers.cancelScan({ command: 'cancelScan', target: 'size' });
+	release();
+	await refresh;
+	assert.deepEqual(h.getState().viewData, { hasRoot: true, isScanning: false, scanResult: undefined });
+});
+
+test('panel integration: closing the panel lets the size scan finish for the status bar', async (t) => {
+	const { fs, entered, release } = blockedStatFs();
+	const h = panelHarness(fs);
+	t.after(h.dispose);
+	const scan = h.size.scan(ROOT);
+	await entered;
+	h.close();
+	release();
+	await scan;
+	assert.equal(h.size.getCachedResult(ROOT)?.totalBytes, 42);
+});
+
+test('panel integration: a root change recounts LOC once, and only when the panel is visible', async (t) => {
+	let sourceReads = 0;
+	const base = fileFs();
+	const counted = deferred<void>();
+	const h = panelHarness(
+		fileFs({
+			readFile: async (file, encoding) => {
+				const content = await base.readFile(file, encoding);
+				sourceReads++;
+				counted.resolve();
+				return content;
+			},
+		}),
+		{ autoScanLoc: true },
+	);
+	t.after(h.dispose);
+
+	h.setVisible(false);
+	h.setRoot(path.resolve('workspace/b'));
+	h.setRoot(path.resolve('workspace/c'));
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(sourceReads, 0);
+
+	h.setVisible(true);
+	await counted.promise;
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(h.getState().locResult?.totalLines, 1);
+
+	h.setVisible(false);
+	h.setVisible(true);
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(sourceReads, 1);
 });

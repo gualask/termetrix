@@ -45,6 +45,18 @@ export function formatBytes(bytes: number): string {
 	return `${sign}${rounded.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
 }
 
+const countFormat = new Intl.NumberFormat('en-US');
+
+/**
+ * Formats an integer count with thousands separators.
+ * The locale is fixed to match the English labels and the decimal point of `formatBytes`:
+ * the system locale can produce "98.013 files · avg 50.1 KB".
+ * @param value - Count to format.
+ */
+export function formatCount(value: number): string {
+	return countFormat.format(value);
+}
+
 /**
  * Maps a scan incomplete reason code to a user-friendly message.
  * @param reason - The incomplete reason code, or undefined.
