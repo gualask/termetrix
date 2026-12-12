@@ -16,7 +16,7 @@ export type { LOCResult } from '../../modules/loc/contracts';
 export type { ProgressData } from '../../modules/size/contracts/progress';
 export type { ScanResult } from '../../modules/size/contracts/scan';
 export type {
-	SizeBreakdownLeafDirectory,
+	SizeBreakdownEntry,
 	SizeBreakdownOthers,
 	SizeBreakdownParent,
 	SizeBreakdownResult,
@@ -55,12 +55,12 @@ export type MessageToExtension =
 	| { command: 'ready' }
 	/**
 	 * `path` can be absolute or root-relative; it is validated to stay within the current project root.
-	 * Do not send display-only paths (e.g. breakdown `leaf.path`).
+	 * Do not send display-only paths (e.g. breakdown `entry.path`).
 	 */
 	| { command: 'revealInExplorer'; path: string }
 	/**
 	 * `path` can be absolute or root-relative; it is validated to stay within the current project root.
-	 * Do not send display-only paths (e.g. breakdown `leaf.path`).
+	 * Do not send display-only paths (e.g. breakdown `entry.path`).
 	 */
 	| { command: 'openFile'; path: string }
 	| { command: 'refresh' }

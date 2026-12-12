@@ -17,8 +17,6 @@
 
 .size-groupHeader:hover .tmx-tooltip,
 .size-groupHeader:focus-visible .tmx-tooltip,
-.tmx-row.size-table-row:hover .tmx-tooltip,
-.tmx-row.size-table-row:focus-visible .tmx-tooltip,
 .size-table-row--static:hover .tmx-tooltip {
 	opacity: 1;
 	visibility: visible;
@@ -209,7 +207,7 @@
 	border-color: var(--tmx-row-hover-border, var(--tmx-border));
 }
 
-.size-table-row--leaf {
+.size-table-row--entry {
 	padding-left: 22px;
 }
 .size-table-row--others {

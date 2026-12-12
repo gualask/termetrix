@@ -4,50 +4,36 @@
  */
 export const SIZE_BREAKDOWN_ROOT_SEGMENT = '.' as const;
 
-export interface SizeBreakdownLeafDirectory {
-	kind: 'leafDirectory';
-	/** Display path (relative to the top-level parent; uses `/` separators) */
-	path: string;
-	/** Absolute path */
-	absolutePath: string;
-	/** Direct size in bytes (non-recursive; files directly under this directory) */
+interface SizeBreakdownTotals {
 	bytes: number;
-	/** Direct file count in this directory (non-recursive) */
 	fileCount: number;
-	/** Max direct file size in bytes (non-recursive) */
 	maxFileBytes: number;
-	/** Basename of the largest direct file, if known */
+	/** Basename of the largest file, if known */
 	maxFileName?: string;
 }
 
-export interface SizeBreakdownOthers {
-	kind: 'others';
-	/** Remaining size in bytes (relative to the parent) */
-	bytes: number;
-	/** File count inside "others" */
-	fileCount: number;
-	/** Max file size inside "others" */
-	maxFileBytes: number;
-	/** Leaf directory count aggregated in "others" */
-	leafDirs: number;
+export interface SizeBreakdownEntry extends SizeBreakdownTotals {
+	/** `folder` counts the whole subtree; `files` counts only the files directly inside the folder. */
+	kind: 'folder' | 'files';
+	/** Folder path relative to the top-level parent, with `/` separators; "." is the parent itself. */
+	path: string;
+	absolutePath: string;
 }
 
-export interface SizeBreakdownParent {
+/** What is left of the parent once the listed entries are taken out. */
+export interface SizeBreakdownOthers extends SizeBreakdownTotals {
+	kind: 'others';
+	/** Number of unlisted folders; 0 when only loose files are left. */
+	folders: number;
+}
+
+export interface SizeBreakdownParent extends SizeBreakdownTotals {
 	kind: 'parent';
-	/**
-	 * Top-level directory segment name (relative to scan root).
-	 * Uses "." for files directly under the project root.
-	 */
+	/** Top-level directory name, or "." for the files directly under the project root. */
 	path: string;
-	/** Absolute path */
 	absolutePath: string;
-	/** Total size in bytes for this subtree (derived from summed direct metrics) */
-	bytes: number;
-	/** Total file count in this subtree */
-	fileCount: number;
-	/** Max file size in this subtree */
-	maxFileBytes: number;
-	entries: Array<SizeBreakdownLeafDirectory | SizeBreakdownOthers>;
+	/** Disjoint parts of the parent: together their bytes add up to the parent's. */
+	entries: Array<SizeBreakdownEntry | SizeBreakdownOthers>;
 }
 
 export interface SizeBreakdownResult {

@@ -1,15 +1,12 @@
-import { Ellipsis, Folder } from 'lucide-preact';
+import { Ellipsis, Files, Folder } from 'lucide-preact';
+import { SIZE_BREAKDOWN_ROOT_SEGMENT } from '../../../protocol';
 import { EmptyState } from '../../components/EmptyState';
-import type {
-	SizeBreakdownLeafDirectory,
-	SizeBreakdownOthers,
-	SizeBreakdownParent,
-	SizeBreakdownResult,
-} from '../../types';
+import type { SizeBreakdownEntry, SizeBreakdownOthers, SizeBreakdownParent, SizeBreakdownResult } from '../../types';
 import { formatBytes, formatCount } from '../../utils';
 import { SizeGroupHeader } from './SizeGroupHeader';
+import { buildSizeMetricTooltipLines } from './SizeMetric';
 import { SizeTableRow } from './SizeTableRow';
-import { formatBreakdownParentPath } from './sizeFormatters';
+import { formatBreakdownEntryName, formatBreakdownParentPath, formatOthersName } from './sizeFormatters';
 
 interface Props {
 	breakdown: SizeBreakdownResult;
@@ -18,35 +15,56 @@ interface Props {
 	isLoading?: boolean;
 }
 
-function isOthers(entry: SizeBreakdownLeafDirectory | SizeBreakdownOthers): entry is SizeBreakdownOthers {
-	return entry.kind === 'others';
-}
-
 // --- Sub-components ---
 
-function buildLeafSubtitle(leaf: SizeBreakdownLeafDirectory): string {
-	const parts: string[] = [`${formatCount(leaf.fileCount)} files`];
-	if (leaf.fileCount > 0) {
-		parts.push(`avg ${formatBytes(Math.round(leaf.bytes / leaf.fileCount))}`);
-	}
-	if (leaf.maxFileName) {
-		parts.push(`${leaf.maxFileName} ${formatBytes(leaf.maxFileBytes)}`);
-	}
-	return parts.join(' · ');
+function buildEntryDetails(entry: SizeBreakdownEntry): string[] {
+	const details = [`${formatCount(entry.fileCount)} ${entry.fileCount === 1 ? 'file' : 'files'}`];
+	if (entry.fileCount > 0) details.push(`avg ${formatBytes(Math.round(entry.bytes / entry.fileCount))}`);
+	if (entry.maxFileName) details.push(`${entry.maxFileName} ${formatBytes(entry.maxFileBytes)}`);
+	return details;
+}
+
+function EntryRow({
+	entry,
+	parentBytes,
+	onReveal,
+}: {
+	entry: SizeBreakdownEntry;
+	parentBytes: number;
+	onReveal: (path: string) => void;
+}) {
+	const name = formatBreakdownEntryName(entry);
+	const details = buildEntryDetails(entry);
+	return (
+		<SizeTableRow
+			kind="entry"
+			icon={entry.kind === 'folder' ? <Folder size={16} /> : <Files size={16} />}
+			name={name}
+			subtitle={details.join(' · ')}
+			size={entry.bytes}
+			share={parentBytes > 0 ? entry.bytes / parentBytes : 0}
+			// The row truncates long paths and file names. A native title shows them whole after a delay,
+			// without covering the next row while moving down the list.
+			title={[name, ...details].join('\n')}
+			onClick={() => onReveal(entry.absolutePath)}
+		/>
+	);
 }
 
 function OthersRow({ others, parentBytes }: { others: SizeBreakdownOthers; parentBytes: number }) {
+	const share = parentBytes > 0 ? others.bytes / parentBytes : 0;
 	return (
 		<div class="size-table-footer">
 			<SizeTableRow
 				kind="others"
 				icon={<Ellipsis size={16} />}
-				name={`others (leaf dirs: ${formatCount(others.leafDirs)})`}
+				name={formatOthersName(others)}
 				size={others.bytes}
-				fileCount={others.fileCount}
-				maxFileBytes={others.maxFileBytes}
-				share={parentBytes > 0 ? others.bytes / parentBytes : 0}
-				title="Aggregated remainder"
+				share={share}
+				tooltipLines={[
+					'Aggregated remainder',
+					...buildSizeMetricTooltipLines({ ...others, sizeBytes: others.bytes, share, variant: 'parent' }),
+				]}
 				interactive={false}
 			/>
 		</div>
@@ -63,37 +81,34 @@ function ParentCard({
 	onReveal: (path: string) => void;
 }) {
 	const parentDisplayPath = formatBreakdownParentPath(parent.path);
-	const leafEntries = parent.entries.filter((e): e is SizeBreakdownLeafDirectory => !isOthers(e));
-	const others = parent.entries.find(isOthers) as SizeBreakdownOthers | undefined;
-	const showOthers = Boolean(others && others.bytes > 0 && others.leafDirs > 0);
-	const showBody = leafEntries.length > 0 || showOthers;
+	const isFolder = parent.path !== SIZE_BREAKDOWN_ROOT_SEGMENT;
 
 	return (
 		<div class="size-table-card">
 			<SizeGroupHeader
-				icon={<Folder size={16} />}
+				icon={isFolder ? <Folder size={16} /> : <Files size={16} />}
 				name={parentDisplayPath}
 				size={parent.bytes}
 				fileCount={parent.fileCount}
 				maxFileBytes={parent.maxFileBytes}
+				maxFileName={parent.maxFileName}
 				shareOfTotal={shareOfTotal}
 				onClick={() => onReveal(parent.absolutePath)}
 			/>
-			{showBody && (
+			{parent.entries.length > 0 && (
 				<div class="size-table-body" role="group" aria-label={`${parentDisplayPath} breakdown`}>
-					{leafEntries.map((leaf) => (
-						<SizeTableRow
-							key={leaf.absolutePath}
-							kind="leaf"
-							icon={<Folder size={16} />}
-							name={leaf.path}
-							subtitle={buildLeafSubtitle(leaf)}
-							size={leaf.bytes}
-							share={parent.bytes > 0 ? leaf.bytes / parent.bytes : 0}
-							onClick={() => onReveal(leaf.absolutePath)}
-						/>
-					))}
-					{showOthers && others && <OthersRow others={others} parentBytes={parent.bytes} />}
+					{parent.entries.map((entry) =>
+						entry.kind === 'others' ? (
+							<OthersRow key={entry.kind} others={entry} parentBytes={parent.bytes} />
+						) : (
+							<EntryRow
+								key={`${entry.kind}:${entry.absolutePath}`}
+								entry={entry}
+								parentBytes={parent.bytes}
+								onReveal={onReveal}
+							/>
+						),
+					)}
 				</div>
 			)}
 		</div>

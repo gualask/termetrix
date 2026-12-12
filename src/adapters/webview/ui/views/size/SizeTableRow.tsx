@@ -1,9 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { useId } from 'preact/hooks';
 import { TooltipBubble } from '../../components/TooltipBubble';
-import { buildSizeMetricTooltipLines, SizeMetric } from './SizeMetric';
+import { SizeMetric } from './SizeMetric';
 
-type SizeTableRowKind = 'leaf' | 'others';
+type SizeTableRowKind = 'entry' | 'others';
 
 interface SizeTableRowProps {
 	kind: SizeTableRowKind;
@@ -11,9 +10,9 @@ interface SizeTableRowProps {
 	name: string;
 	subtitle?: string;
 	size: number;
-	fileCount?: number;
-	maxFileBytes?: number;
 	share?: number; // 0..1
+	/** Bubble shown at once on hover, for rows with nothing to click. */
+	tooltipLines?: string[];
 	title?: string;
 	/** When false, renders as static div instead of button. Default: true */
 	interactive?: boolean;
@@ -26,28 +25,12 @@ export function SizeTableRow({
 	name,
 	subtitle,
 	size,
-	fileCount,
-	maxFileBytes,
 	share,
+	tooltipLines = [],
+	title,
 	interactive = true,
 	onClick,
-	title,
 }: SizeTableRowProps) {
-	const tooltipId = useId();
-	const bubbleLines =
-		kind === 'leaf'
-			? []
-			: [
-					...(title ? [title] : []),
-					...buildSizeMetricTooltipLines({
-						sizeBytes: size,
-						share,
-						variant: 'parent',
-						fileCount,
-						maxFileBytes,
-					}),
-				];
-
 	const content = (
 		<div class="size-table-grid">
 			<div class="size-table-nameCell">
@@ -69,7 +52,7 @@ export function SizeTableRow({
 	if (!interactive) {
 		return (
 			<div class={`size-table-row size-table-row--${kind} size-table-row--static`}>
-				<TooltipBubble lines={bubbleLines} />
+				<TooltipBubble lines={tooltipLines} />
 				{content}
 			</div>
 		);
@@ -81,9 +64,8 @@ export function SizeTableRow({
 			class={`tmx-row size-table-row size-table-row--${kind}`}
 			onClick={onClick}
 			aria-label={`Reveal ${name} in Explorer`}
-			aria-describedby={bubbleLines.length > 0 ? tooltipId : undefined}
+			title={title}
 		>
-			<TooltipBubble id={tooltipId} lines={bubbleLines} />
 			{content}
 		</button>
 	);

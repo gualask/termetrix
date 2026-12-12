@@ -72,6 +72,12 @@ Record only decisions that are easy to forget and expensive to rediscover during
 - **Revisit if**: we add more metrics (risk: clutter).
 - **Code**: `src/adapters/vscode/statusBar/sizeScan/metricsItem.ts`, `src/adapters/vscode/statusBar/sizeScan/metricsStatusBarRenderer.ts`, `src/adapters/vscode/statusBar/sizeScan/scanRefreshItem.ts`
 
+### Size breakdown rows are disjoint subtrees
+- **Date**: 2026-12-12
+- **Why**: rows add up to their parent, so "others" is a real remainder. Counting only the files directly inside each directory hid most of the size of build outputs and package stores, which spread over thousands of folders. A subfolder that holds most of its parent is replaced by its own parts, because repeating it explains nothing. Root files are listed only when they pass the same threshold as folders, to keep the focus on folders. Trade-off: when the size is really spread out, "others" stays large.
+- **Revisit if**: the panel gets an expandable tree, which would make opening subfolders automatically unnecessary.
+- **Code**: `src/modules/size/domain/sizeBreakdown/directoryParts.ts`, `src/modules/size/domain/sizeBreakdown/computeSizeBreakdown.ts`, thresholds in `src/modules/size/domain/sizeBreakdown/options.ts`
+
 ### Refresh always runs a full scan
 - **Date**: 2026-03-02
 - **Why**: `$(sync)` always runs the full scan (including per-directory metrics). The previous split between `scanSummary()` (panel closed) and `scan()` (panel open) was removed to simplify the lifecycle — the overhead of collecting directory metrics is acceptable and avoids a two-tier scan model. The startup scan also runs full.

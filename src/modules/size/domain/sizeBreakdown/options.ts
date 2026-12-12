@@ -5,17 +5,6 @@ import {
 	toPositiveInt,
 } from '../../../../shared/numericValueObjects';
 
-interface SelectionStopInput {
-	selectedCount: number;
-	candidateBytes: number;
-	parentBytes: number;
-}
-
-interface SelectionCoverageInput {
-	parentBytes: number;
-	selectedBytes: number;
-}
-
 export class BreakdownSelectionPolicy {
 	constructor(
 		readonly coverageTarget: BoundedRatio,
@@ -36,33 +25,28 @@ export class BreakdownSelectionPolicy {
 	}
 
 	/**
-	 * Returns the minimum byte threshold for an item to be included in the breakdown.
-	 * @param parentBytes - Total bytes of the parent segment.
+	 * Selects the largest items, stopping at `maxItems` or at the first one below the minimum share.
+	 * The largest item is always selected.
+	 * @param items - Disjoint items; shares are relative to their sum.
+	 * @param options.stopAtCoverage - Also stop once the selection covers `coverageTarget` of the sum.
+	 * @returns Selected items and the remaining ones, both largest first.
 	 */
-	minItemBytes(parentBytes: number): number {
-		return parentBytes > 0 ? parentBytes * this.minItemPercent : 0;
-	}
-
-	/**
-	 * Returns `true` when selection should stop before considering the next candidate.
-	 * Stops when maxItems is reached or the candidate is below the minimum size threshold.
-	 * @param input - Current selection state.
-	 */
-	shouldStopBeforeSelecting(input: SelectionStopInput): boolean {
-		const { selectedCount, candidateBytes, parentBytes } = input;
-		if (selectedCount >= this.maxItems) return true;
-		if (selectedCount === 0) return false;
-		return candidateBytes < this.minItemBytes(parentBytes);
-	}
-
-	/**
-	 * Returns `true` when the selected items already cover enough of the parent's total bytes.
-	 * @param input - Coverage check inputs.
-	 */
-	hasReachedCoverage(input: SelectionCoverageInput): boolean {
-		const { parentBytes, selectedBytes } = input;
-		if (parentBytes <= 0) return false;
-		return selectedBytes / parentBytes >= this.coverageTarget;
+	selectLargest<T extends { totals: { bytes: number } }>(
+		items: readonly T[],
+		{ stopAtCoverage }: { stopAtCoverage: boolean },
+	): { selected: T[]; rest: T[] } {
+		const sorted = [...items].sort((a, b) => b.totals.bytes - a.totals.bytes);
+		const totalBytes = sorted.reduce((sum, { totals }) => sum + totals.bytes, 0);
+		let count = 0;
+		let selectedBytes = 0;
+		for (const { totals } of sorted) {
+			if (count >= this.maxItems) break;
+			if (count > 0 && totals.bytes < totalBytes * this.minItemPercent) break;
+			if (stopAtCoverage && count > 0 && selectedBytes >= totalBytes * this.coverageTarget) break;
+			count++;
+			selectedBytes += totals.bytes;
+		}
+		return { selected: sorted.slice(0, count), rest: sorted.slice(count) };
 	}
 }
 

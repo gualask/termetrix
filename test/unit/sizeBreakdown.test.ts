@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import test from 'node:test';
-import { formatBreakdownParentPath } from '../../src/adapters/webview/ui/views/size/sizeFormatters';
+import {
+	formatBreakdownEntryName,
+	formatBreakdownParentPath,
+	formatOthersName,
+} from '../../src/adapters/webview/ui/views/size/sizeFormatters';
 import { SIZE_BREAKDOWN_ROOT_SEGMENT } from '../../src/modules/size/contracts/sizeBreakdown';
 import { computeSizeBreakdown } from '../../src/modules/size/domain/sizeBreakdown/computeSizeBreakdown';
-import { DirectoryAggregate } from '../../src/modules/size/domain/sizeBreakdown/directoryAggregate';
 import { BreakdownSelectionPolicy } from '../../src/modules/size/domain/sizeBreakdown/options';
 
 test('sizeBreakdown: groups by top-level segment and sorts parents by bytes', () => {
@@ -16,9 +19,9 @@ test('sizeBreakdown: groups by top-level segment and sorts parents by bytes', ()
 	const docsRoot = path.join(rootPath, 'docs');
 
 	const directoryMetrics = {
-		[srcRoot]: { bytes: 100, fileCount: 10, maxFileBytes: 5 },
-		[srcComponents]: { bytes: 50, fileCount: 4, maxFileBytes: 20 },
-		[srcGenerated]: { bytes: 25, fileCount: 6, maxFileBytes: 30 },
+		[srcRoot]: { bytes: 100, fileCount: 10, maxFileBytes: 5, maxFileName: 'main.ts' },
+		[srcComponents]: { bytes: 50, fileCount: 4, maxFileBytes: 20, maxFileName: 'App.tsx' },
+		[srcGenerated]: { bytes: 25, fileCount: 6, maxFileBytes: 30, maxFileName: 'api.ts' },
 		[docsRoot]: { bytes: 200, fileCount: 3, maxFileBytes: 100 },
 	};
 
@@ -42,17 +45,21 @@ test('sizeBreakdown: groups by top-level segment and sorts parents by bytes', ()
 	assert.equal(srcParent.fileCount, 20);
 	assert.equal(srcParent.maxFileBytes, 30);
 
-	const leafDirs = srcParent.entries.filter((e) => e.kind === 'leafDirectory');
-	const others = srcParent.entries.find((e) => e.kind === 'others');
+	// The loose files of `src` alone reach the coverage target.
+	assert.deepEqual(srcParent.entries, [
+		{
+			kind: 'files',
+			path: '.',
+			absolutePath: srcRoot,
+			bytes: 100,
+			fileCount: 10,
+			maxFileBytes: 5,
+			maxFileName: 'main.ts',
+		},
+		{ kind: 'others', bytes: 75, fileCount: 10, maxFileBytes: 30, maxFileName: 'api.ts', folders: 2 },
+	]);
 
-	assert.equal(leafDirs.length, 1);
-	assert.ok(others);
-	assert.equal(others.bytes, 75);
-	assert.equal(others.leafDirs, 2);
-	assert.equal(others.fileCount, 10);
-	assert.equal(others.maxFileBytes, 30);
-
-	// Edge case: when a segment has only its root candidate, avoid a redundant "." leaf row.
+	// Edge case: a folder without subfolders needs no row repeating its own total.
 	const docsParent = result.parents.find((p) => p.path === 'docs');
 	assert.ok(docsParent);
 	assert.equal(docsParent.entries.length, 0);
@@ -91,80 +98,159 @@ test('sizeBreakdown: filters out top-level segments below minItemPercent, always
 	assert.equal(result.hiddenParents.bytes, 100); // .github (50) + scripts (50)
 });
 
-test('sizeBreakdown: omits root segment even when root has direct files', () => {
+test('sizeBreakdown: root files are listed only when as relevant as a folder', () => {
 	const rootPath = path.resolve('repo-root');
-	const srcRoot = path.join(rootPath, 'src');
-	const srcComponents = path.join(srcRoot, 'components');
+	const breakdownWithRootFile = (bytes: number) =>
+		computeSizeBreakdown({
+			rootPath,
+			directoryMetrics: {
+				[rootPath]: { bytes, fileCount: 1, maxFileBytes: bytes, maxFileName: 'dump.sql' },
+				[path.join(rootPath, 'src')]: { bytes: 1000, fileCount: 10, maxFileBytes: 40 },
+			},
+		});
 
-	const directoryMetrics = {
-		[rootPath]: { bytes: 25, fileCount: 2, maxFileBytes: 16 },
-		[srcRoot]: { bytes: 100, fileCount: 10, maxFileBytes: 40 },
-		[srcComponents]: { bytes: 30, fileCount: 4, maxFileBytes: 20 },
-	};
-
-	const result = computeSizeBreakdown({
-		rootPath,
-		directoryMetrics,
-		options: {
-			coverageTarget: 0.8,
-			minItemPercent: 0,
-			maxItems: 10,
-		},
-	});
-
-	assert.equal(
-		result.parents.some((p) => p.path === '.'),
-		false,
+	const negligible = breakdownWithRootFile(10);
+	assert.deepEqual(
+		negligible.parents.map((p) => p.path),
+		['src'],
 	);
+	assert.equal(negligible.hiddenParents, undefined, 'hiddenParents counts folders only');
 
-	assert.equal(result.parents.length, 1);
-	assert.equal(result.parents[0]?.path, 'src');
-	assert.equal(result.parents[0]?.bytes, 130);
+	assert.deepEqual(breakdownWithRootFile(5000).parents[0], {
+		kind: 'parent',
+		path: SIZE_BREAKDOWN_ROOT_SEGMENT,
+		absolutePath: rootPath,
+		bytes: 5000,
+		fileCount: 1,
+		maxFileBytes: 5000,
+		maxFileName: 'dump.sql',
+		entries: [],
+	});
 });
 
-test('sizeBreakdown: parent cap preserves ties, deep details and hidden totals', () => {
+test('sizeBreakdown: entries count whole subtrees, however scattered their files are', () => {
 	const rootPath = path.resolve('repo-root');
-	const srcRoot = path.join(rootPath, 'src');
-	const deepDirectory = path.join(srcRoot, 'a', 'deep');
+	const target = path.join(rootPath, 'target');
+	const directoryMetrics = {
+		[path.join(target, 'cache')]: { bytes: 400, fileCount: 1, maxFileBytes: 400, maxFileName: 'cache.bin' },
+	};
+	for (let i = 0; i < 60; i++) {
+		const output = path.join(target, 'build', `crate-${i}`, 'out');
+		Object.assign(directoryMetrics, {
+			[output]: { bytes: 10 + i / 100, fileCount: 2, maxFileBytes: 5 + i, maxFileName: `${i}.rlib` },
+		});
+	}
+
+	const [parent] = computeSizeBreakdown({ rootPath, directoryMetrics }).parents;
+	assert.deepEqual(
+		parent.entries.map((e) => (e.kind === 'others' ? e.kind : e.path)),
+		['build', 'cache'],
+	);
+	const [build] = parent.entries;
+	assert.equal(build.fileCount, 120);
+	assert.equal(build.maxFileBytes, 64);
+	assert.equal(build.maxFileName, '59.rlib');
+});
+
+test('sizeBreakdown: a subfolder holding almost everything is replaced by what is inside', () => {
+	const rootPath = path.resolve('repo-root');
+	const modules = path.join(rootPath, 'node_modules');
+	const store = path.join(modules, '.pnpm');
+	const file = (bytes: number) => ({ bytes, fileCount: 1, maxFileBytes: bytes });
+
+	const [parent] = computeSizeBreakdown({
+		rootPath,
+		directoryMetrics: {
+			[modules]: file(40),
+			[path.join(modules, '.vite')]: file(60),
+			[path.join(store, 'typescript', 'lib')]: file(500),
+			[path.join(store, 'biome', 'bin')]: file(400),
+		},
+		options: { coverageTarget: 0.8, minItemPercent: 0.05 },
+	}).parents;
+
+	assert.deepEqual(
+		parent.entries.map((e) => [e.kind, e.kind === 'others' ? e.folders : e.path, e.bytes]),
+		[
+			['folder', '.pnpm/typescript', 500],
+			['folder', '.pnpm/biome', 400],
+			// What sits next to the opened folder is still accounted for.
+			['others', 1, 100],
+		],
+	);
+});
+
+test('sizeBreakdown: a subfolder that is mostly loose files stays a single entry', () => {
+	const rootPath = path.resolve('repo-root');
+	const videos = path.join(rootPath, 'assets', 'videos');
+	const [parent] = computeSizeBreakdown({
+		rootPath,
+		directoryMetrics: {
+			[videos]: { bytes: 950, fileCount: 3, maxFileBytes: 500, maxFileName: 'intro.mp4' },
+			[path.join(videos, 'thumbs')]: { bytes: 50, fileCount: 9, maxFileBytes: 10, maxFileName: '1.png' },
+		},
+	}).parents;
+	assert.deepEqual(parent.entries, [
+		{
+			kind: 'folder',
+			path: 'videos',
+			absolutePath: videos,
+			bytes: 1000,
+			fileCount: 12,
+			maxFileBytes: 500,
+			maxFileName: 'intro.mp4',
+		},
+	]);
+});
+
+test('sizeBreakdown: every byte and file is accounted for exactly once', () => {
+	const rootPath = path.resolve('repo-root');
+	const directoryMetrics: Record<string, { bytes: number; fileCount: number; maxFileBytes: number }> = {
+		[rootPath]: { bytes: 500_000, fileCount: 2, maxFileBytes: 300_000 },
+	};
+	// Uneven, nested and partly without loose files, so that folders get opened at different depths.
+	for (let i = 1; i <= 400; i++) {
+		const segments = [`top${i % 7}`, `a${i % 5}`, `b${i % 11}`, `c${i % 3}`].slice(0, 1 + (i % 4));
+		const bytes = i % 7 === 0 && i % 5 === 0 ? i * 5000 : i * 10;
+		directoryMetrics[path.join(rootPath, ...segments)] = { bytes, fileCount: i, maxFileBytes: bytes };
+	}
+	const total = Object.values(directoryMetrics).reduce((sum, { bytes }) => sum + bytes, 0);
+
+	const result = computeSizeBreakdown({ rootPath, directoryMetrics, options: { minItemPercent: 0.001 } });
+	const listed = result.parents.reduce((sum, { bytes }) => sum + bytes, 0);
+	assert.equal(listed + (result.hiddenParents?.bytes ?? 0), total);
+	for (const { path: parentPath, bytes, fileCount, entries } of result.parents) {
+		if (entries.length === 0) continue;
+		const sum = (key: 'bytes' | 'fileCount') => entries.reduce((acc, entry) => acc + entry[key], 0);
+		assert.deepEqual([sum('bytes'), sum('fileCount')], [bytes, fileCount], parentPath);
+	}
+});
+
+test('sizeBreakdown: parent cap preserves ties and hidden totals', () => {
+	const rootPath = path.resolve('repo-root');
+	const file = (bytes: number) => ({ bytes, fileCount: 1, maxFileBytes: bytes });
 	const result = computeSizeBreakdown({
 		rootPath,
 		directoryMetrics: {
-			[rootPath]: { bytes: 10000, fileCount: 1, maxFileBytes: 10000 },
-			[deepDirectory]: { bytes: 600, fileCount: 3, maxFileBytes: 400, maxFileName: 'large.ts' },
-			[path.join(rootPath, 'docs', 'content')]: { bytes: 1000, fileCount: 10, maxFileBytes: 100 },
-			[path.join(srcRoot, 'utils')]: { bytes: 300, fileCount: 2, maxFileBytes: 200 },
-			[srcRoot]: { bytes: 100, fileCount: 1, maxFileBytes: 100 },
-			[path.join(rootPath, 'assets')]: { bytes: 100, fileCount: 1, maxFileBytes: 100 },
+			[path.join(rootPath, 'src', 'utils')]: file(1000),
+			[path.join(rootPath, 'docs', 'content')]: file(1000),
+			[path.join(rootPath, 'assets')]: file(100),
 		},
 		options: { minItemPercent: 0, maxItems: 1 },
 	});
+	assert.deepEqual(
+		result.parents.map((p) => p.path),
+		['src'],
+	);
+	assert.deepEqual(result.hiddenParents, { count: 2, bytes: 1100 });
+});
 
-	assert.deepEqual(result, {
-		rootPath,
-		parents: [
-			{
-				kind: 'parent',
-				path: 'src',
-				absolutePath: srcRoot,
-				bytes: 1000,
-				fileCount: 6,
-				maxFileBytes: 400,
-				entries: [
-					{
-						kind: 'leafDirectory',
-						path: 'a/deep',
-						absolutePath: deepDirectory,
-						bytes: 600,
-						fileCount: 3,
-						maxFileBytes: 400,
-						maxFileName: 'large.ts',
-					},
-					{ kind: 'others', bytes: 400, fileCount: 3, maxFileBytes: 200, leafDirs: 2 },
-				],
-			},
-		],
-		hiddenParents: { count: 2, bytes: 1100 },
+test('sizeBreakdown: accepts the root in a different casing on Windows', { skip: process.platform !== 'win32' }, () => {
+	const { parents } = computeSizeBreakdown({
+		rootPath: 'c:\\repo',
+		directoryMetrics: { 'C:\\Repo\\Src\\Lib': { bytes: 10, fileCount: 1, maxFileBytes: 10 } },
 	});
+	assert.equal(parents[0]?.path, 'Src');
 });
 
 test('sizeBreakdown policy: clamps invalid ratios and keeps positive thresholds', () => {
@@ -177,34 +263,15 @@ test('sizeBreakdown policy: clamps invalid ratios and keeps positive thresholds'
 	assert.equal(policy.coverageTarget, 1);
 	assert.equal(policy.minItemPercent, 0);
 	assert.equal(policy.maxItems, 1);
-
-	assert.equal(
-		policy.shouldStopBeforeSelecting({
-			selectedCount: 1,
-			candidateBytes: 1,
-			parentBytes: 1000,
-		}),
-		true,
-	);
 });
 
-test('directoryAggregate: merges totals with domain-safe invariants', () => {
-	const aggregate = DirectoryAggregate.fromTotals({ bytes: 120, fileCount: 3, maxFileBytes: 80 });
-	const remainder = aggregate.subtractSaturating(
-		DirectoryAggregate.fromTotals({ bytes: 200, fileCount: 20, maxFileBytes: 0 }),
-	);
-
-	assert.equal(aggregate.bytes, 120);
-	assert.equal(aggregate.fileCount, 3);
-	assert.equal(aggregate.maxFileBytes, 80);
-
-	assert.equal(remainder.bytes, 0);
-	assert.equal(remainder.fileCount, 0);
-	assert.equal(remainder.maxFileBytes, 80);
-	assert.equal(remainder.isEmpty(), true);
-});
-
-test('formatBreakdownParentPath: maps root segment to user-friendly label', () => {
-	assert.equal(formatBreakdownParentPath(SIZE_BREAKDOWN_ROOT_SEGMENT), 'Project root');
+test('size formatters: rows say whether they count a folder or its loose files', () => {
+	assert.equal(formatBreakdownParentPath(SIZE_BREAKDOWN_ROOT_SEGMENT), 'Files in project root');
 	assert.equal(formatBreakdownParentPath('src'), 'src');
+	assert.equal(formatBreakdownEntryName({ kind: 'folder', path: 'a/b' }), 'a/b');
+	assert.equal(formatBreakdownEntryName({ kind: 'files', path: 'a/b' }), 'direct files in a/b');
+	assert.equal(formatBreakdownEntryName({ kind: 'files', path: '.' }), 'direct files');
+	assert.equal(formatOthersName({ folders: 1200 }), 'others (1,200 folders)');
+	assert.equal(formatOthersName({ folders: 1 }), 'others (1 folder)');
+	assert.equal(formatOthersName({ folders: 0 }), 'other files');
 });

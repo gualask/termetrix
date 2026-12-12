@@ -1,4 +1,4 @@
-import { SIZE_BREAKDOWN_ROOT_SEGMENT } from '../../../protocol';
+import { SIZE_BREAKDOWN_ROOT_SEGMENT, type SizeBreakdownEntry, type SizeBreakdownOthers } from '../../../protocol';
 import { formatBytes, formatCount } from '../../utils';
 
 export function validateShare(share?: number): { showShare: boolean; clampedShare: number } {
@@ -8,7 +8,17 @@ export function validateShare(share?: number): { showShare: boolean; clampedShar
 }
 
 export function formatBreakdownParentPath(value: string): string {
-	return value === SIZE_BREAKDOWN_ROOT_SEGMENT ? 'Project root' : value;
+	return value === SIZE_BREAKDOWN_ROOT_SEGMENT ? 'Files in project root' : value;
+}
+
+export function formatBreakdownEntryName({ kind, path }: Pick<SizeBreakdownEntry, 'kind' | 'path'>): string {
+	if (kind === 'folder') return path;
+	return path === SIZE_BREAKDOWN_ROOT_SEGMENT ? 'direct files' : `direct files in ${path}`;
+}
+
+export function formatOthersName({ folders }: Pick<SizeBreakdownOthers, 'folders'>): string {
+	if (folders === 0) return 'other files';
+	return `others (${formatCount(folders)} ${folders === 1 ? 'folder' : 'folders'})`;
 }
 
 export function formatLoadingLabel(

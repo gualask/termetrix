@@ -10,6 +10,7 @@ interface SizeGroupHeaderProps {
 	size: number;
 	fileCount: number;
 	maxFileBytes: number;
+	maxFileName?: string;
 	shareOfTotal: number; // 0..1
 	onClick: () => void;
 }
@@ -20,6 +21,7 @@ export function SizeGroupHeader({
 	size,
 	fileCount,
 	maxFileBytes,
+	maxFileName,
 	shareOfTotal,
 	onClick,
 }: SizeGroupHeaderProps) {
@@ -30,6 +32,7 @@ export function SizeGroupHeader({
 		variant: 'total',
 		fileCount,
 		maxFileBytes,
+		maxFileName,
 	});
 
 	return (

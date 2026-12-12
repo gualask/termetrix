@@ -12,12 +12,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 - Each status bar item can be hidden individually from the status bar menu
 
 ### Changed
+- The size breakdown counts whole subfolders instead of only the files directly inside each one, so far less ends up under "others"
+- A subfolder that holds nearly everything, such as `node_modules/.pnpm`, is replaced in the size breakdown by what it contains
+- Files directly in the project root appear in the size breakdown when they weigh as much as a listed folder
+- Hovering a row of the size breakdown shows its full path and the name of its largest file
 - Faster LOC scans, especially in projects with many `.gitignore` rules
 - LOC is recounted when the project root changes while the panel is open (`termetrix.panel.autoScanLoc`)
 - The status bar tooltip shows the date and time of the last scan
 - Numbers use the same format everywhere, independently of the system locale
 - The extension is disabled in virtual workspaces, where there are no files on disk to measure
-- Reduced size-breakdown processing by preparing details only for folders selected for display
 - Raised the minimum supported version to VS Code 1.125, which runs extensions on Node.js 24
 
 ### Fixed

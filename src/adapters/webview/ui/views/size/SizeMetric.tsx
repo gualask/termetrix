@@ -9,6 +9,7 @@ interface SizeMetricInfo {
 	variant: SizeMetricVariant;
 	fileCount?: number;
 	maxFileBytes?: number;
+	maxFileName?: string;
 }
 
 interface SizeMetricProps {
@@ -25,7 +26,7 @@ function formatPercent(value: number): string {
 }
 
 export function buildSizeMetricTooltipLines(props: SizeMetricInfo): string[] {
-	const { sizeBytes, share, variant, fileCount, maxFileBytes } = props;
+	const { sizeBytes, share, variant, fileCount, maxFileBytes, maxFileName } = props;
 
 	const lines: string[] = [];
 
@@ -43,7 +44,7 @@ export function buildSizeMetricTooltipLines(props: SizeMetricInfo): string[] {
 	if (showStats) {
 		lines.push(`Files: ${formatCount(fileCount!)}`);
 		lines.push(`Avg: ${formatBytes(avgBytes)}`);
-		lines.push(`Max: ${maxText}`);
+		lines.push(maxFileName ? `Max: ${maxText} (${maxFileName})` : `Max: ${maxText}`);
 	}
 
 	return lines;
