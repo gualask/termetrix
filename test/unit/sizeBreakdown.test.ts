@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import test from 'node:test';
-
-import { computeSizeBreakdown } from '../../src/core/sizeScan/model/sizeBreakdown/computeSizeBreakdown';
-import { DirectoryAggregate } from '../../src/core/sizeScan/model/sizeBreakdown/directoryAggregate';
-import { BreakdownSelectionPolicy } from '../../src/core/sizeScan/model/sizeBreakdown/options';
-import { SIZE_BREAKDOWN_ROOT_SEGMENT } from '../../src/shared/contracts/sizeBreakdown';
-import { formatBreakdownParentPath } from '../../src/ui/views/size/sizeFormatters';
+import { formatBreakdownParentPath } from '../../src/adapters/webview/ui/views/size/sizeFormatters';
+import { SIZE_BREAKDOWN_ROOT_SEGMENT } from '../../src/modules/size/contracts/sizeBreakdown';
+import { computeSizeBreakdown } from '../../src/modules/size/domain/sizeBreakdown/computeSizeBreakdown';
+import { DirectoryAggregate } from '../../src/modules/size/domain/sizeBreakdown/directoryAggregate';
+import { BreakdownSelectionPolicy } from '../../src/modules/size/domain/sizeBreakdown/options';
 
 test('sizeBreakdown: groups by top-level segment and sorts parents by bytes', () => {
 	const rootPath = path.resolve('repo-root');

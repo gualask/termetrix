@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createLifoArrayQueueDriver, runConcurrentQueue } from '../../src/core/shared/runtime/workQueue';
+import { createLifoArrayQueueDriver, runConcurrentQueue } from '../../src/shared/runtime/workQueue';
 
 function delay(ms: number): Promise<'timeout'> {
 	return new Promise((resolve) => setTimeout(() => resolve('timeout'), ms));

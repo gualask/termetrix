@@ -67,7 +67,7 @@ MIT
 
 ## Contributing
 
-Contributions are welcome! Please open an issue or pull request.
+Contributions are welcome! Please open an issue or pull request. See [Architecture](docs/architecture.md) for code ownership and dependency rules.
 
 ## Attribution
 

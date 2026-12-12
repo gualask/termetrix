@@ -3,9 +3,26 @@
   "compilerOptions": {
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2022"],
-    "types": ["node", "vscode"]
+    "lib": [
+      "ES2022"
+    ],
+    "types": [
+      "node",
+      "vscode"
+    ]
   },
-  "include": ["src/extension/**/*", "src/core/**/*", "src/protocol/**/*", "src/shared/**/*"],
-  "exclude": ["node_modules", ".vscode-test", "out"]
+  "include": [
+    "src/extension.ts",
+    "src/modules/**/*",
+    "src/shared/**/*",
+    "src/adapters/node/**/*",
+    "src/adapters/vscode/**/*",
+    "src/adapters/presentation/**/*",
+    "src/adapters/webview/protocol.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".vscode-test",
+    "out"
+  ]
 }

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import test from 'node:test';
-
-import { isGitIgnored, loadGitIgnoreRules, loadNestedGitIgnoreRules } from '../../src/core/locScan/filtering/gitignore';
-import { NodeFsPort } from '../../src/extension/platform/nodeFsPort';
+import { NodeFsPort } from '../../src/adapters/node/nodeFsPort';
+import {
+	isGitIgnored,
+	loadGitIgnoreRules,
+	loadNestedGitIgnoreRules,
+} from '../../src/modules/loc/application/filtering/gitignore';
 
 async function createTempRoot(t: test.TestContext): Promise<string> {
 	const base = path.resolve('out-test', 'tmp');

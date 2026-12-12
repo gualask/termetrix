@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createConcurrencyLimiter } from '../../src/core/shared/runtime/concurrencyLimiter';
+import { createConcurrencyLimiter } from '../../src/modules/size/application/engine/concurrencyLimiter';
 
 function defer(): { promise: Promise<void>; resolve: () => void } {
 	let resolve!: () => void;

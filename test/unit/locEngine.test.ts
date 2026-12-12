@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import test from 'node:test';
-
-import { scanLOC } from '../../src/core/locScan/engine/locEngine';
-import { NodeFsPort } from '../../src/extension/platform/nodeFsPort';
+import { NodeFsPort } from '../../src/adapters/node/nodeFsPort';
+import { scanLOC } from '../../src/modules/loc/application/engine/locEngine';
 
 async function createTempRoot(t: test.TestContext): Promise<string> {
 	const base = path.resolve('out-test', 'tmp');

@@ -2,30 +2,39 @@ function unsupported(api: string): never {
 	throw new Error(`VS Code API is unavailable in unit tests: ${api}`);
 }
 
-/** Minimal cancellation source used by host-side lifecycle unit tests. */
-export class CancellationTokenSource {
-	private cancelled = false;
-	readonly token: { readonly isCancellationRequested: boolean };
-
-	constructor() {
-		const source = this;
-		this.token = {
-			get isCancellationRequested() {
-				return source.cancelled;
-			},
-		};
+/** Event/disposal primitives for adapter wiring tests. Other editor APIs fail explicitly. */
+export class Disposable {
+	constructor(private readonly cleanup: () => void) {}
+	dispose(): void {
+		this.cleanup();
 	}
-
-	cancel(): void {
-		this.cancelled = true;
+	static from(...items: { dispose(): void }[]): Disposable {
+		return new Disposable(() => {
+			for (const item of items) item.dispose();
+		});
 	}
+}
 
-	dispose(): void {}
+export class EventEmitter<T> {
+	private readonly listeners = new Set<(event: T) => void>();
+	readonly event = (listener: (event: T) => void) => {
+		this.listeners.add(listener);
+		return new Disposable(() => {
+			this.listeners.delete(listener);
+		});
+	};
+	fire(event: T): void {
+		for (const listener of this.listeners) listener(event);
+	}
+	dispose(): void {
+		this.listeners.clear();
+	}
 }
 
 /** Runtime stand-in that fails explicitly if a unit test reaches a VS Code API. */
 export const window = {
 	createOutputChannel: () => unsupported('window.createOutputChannel'),
+	onDidChangeActiveTextEditor: new EventEmitter<undefined>().event,
 };
 
 /** Runtime stand-in that fails explicitly if a unit test reaches a VS Code API. */

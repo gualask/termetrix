@@ -1,198 +1,152 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-import type { ExtendedScanResult, LOCResult, MessageFromExtension, ScanResult } from '../../src/extension/types';
-import { startLocScanForPanel } from '../../src/extension/vscode/metricsPanel/commands/handlers/loc';
-import { startSizeScanForPanel } from '../../src/extension/vscode/metricsPanel/commands/handlers/size';
-import type { MetricsPanelCommandDeps } from '../../src/extension/vscode/metricsPanel/commands/types';
-import { MetricsPanelSessionState } from '../../src/extension/vscode/metricsPanel/state/metricsPanelSessionState';
+import { startLocScanForPanel } from '../../src/adapters/vscode/metricsPanel/commands/handlers/loc';
+import { startSizeScanForPanel } from '../../src/adapters/vscode/metricsPanel/commands/handlers/size';
+import type { MetricsPanelCommandDeps } from '../../src/adapters/vscode/metricsPanel/commands/types';
+import { MetricsPanelSessionState } from '../../src/adapters/vscode/metricsPanel/state/metricsPanelSessionState';
+import type { LOCResult, MessageFromExtension, ScanResult } from '../../src/adapters/vscode/types';
+import { deferred } from '../support/scanFixtures';
 
 const ROOT_A = '/workspace/project-a';
 const ROOT_B = '/workspace/project-b';
+const result: LOCResult = {
+	totalLines: 42,
+	byLanguage: { TypeScript: 42 },
+	topFiles: [],
+	scannedFiles: 1,
+	skippedFiles: 0,
+};
 
-interface Deferred<T> {
-	promise: Promise<T>;
-	resolve: (value: T) => void;
-}
-
-function createDeferred<T>(): Deferred<T> {
-	let resolve!: (value: T) => void;
-	const promise = new Promise<T>((resolvePromise) => {
-		resolve = resolvePromise;
-	});
-	return { promise, resolve };
-}
-
-function makeScanResult(rootPath: string): ScanResult {
-	return {
-		rootPath,
-		totalBytes: 128,
-		metadata: {
-			startTime: 100,
-			endTime: 150,
-			duration: 50,
-			directoriesScanned: 2,
-		},
-		incomplete: false,
-		skippedCount: 0,
-	};
-}
-
-function makeExtendedScanResult(rootPath: string): ExtendedScanResult {
-	return {
-		...makeScanResult(rootPath),
-		directoryMetrics: {
-			[rootPath]: {
-				bytes: 128,
-				fileCount: 1,
-				maxFileBytes: 128,
-				maxFileName: 'index.ts',
-			},
-		},
-	};
-}
-
-function makeLocResult(): LOCResult {
-	return {
-		totalLines: 42,
-		byLanguage: { TypeScript: 42 },
-		topFiles: [{ path: 'src/index.ts', lines: 42, language: 'TypeScript' }],
-		scannedFiles: 1,
-		skippedFiles: 0,
-	};
-}
-
-interface HarnessOptions {
-	sizeScan?: (rootPath: string) => Promise<ExtendedScanResult | undefined>;
-	locScan?: (rootPath: string) => Promise<LOCResult | undefined>;
-	cachedSizeResult?: ScanResult;
-}
-
-function createHarness(options: HarnessOptions = {}) {
-	let currentRoot: string | undefined = ROOT_A;
-	let panelOpen = true;
+function harness(
+	options: {
+		sizeScan?: (root: string) => Promise<ScanResult | undefined>;
+		locScan?: (root: string) => Promise<LOCResult | undefined>;
+	} = {},
+) {
+	let root: string | undefined = ROOT_A;
+	let open = true;
 	const messages: MessageFromExtension[] = [];
-	const sizeScanRoots: string[] = [];
-	const locScanRoots: string[] = [];
+	const sizeRoots: string[] = [];
+	const locRoots: string[] = [];
 	const sessionState = new MetricsPanelSessionState();
-
-	const scanner = {
-		getCurrentRoot: () => currentRoot,
-		getCachedResult: () => options.cachedSizeResult,
-		scan: async (rootPath: string) => {
-			sizeScanRoots.push(rootPath);
-			return options.sizeScan?.(rootPath);
-		},
-		cancelCurrentScan: () => undefined,
-	} as unknown as MetricsPanelCommandDeps['scanner'];
-
-	const locScanner = {
-		scan: async (rootPath: string) => {
-			locScanRoots.push(rootPath);
-			return options.locScan?.(rootPath);
-		},
-		cancelCurrentScan: () => undefined,
-	} as unknown as MetricsPanelCommandDeps['locScanner'];
-
 	const deps: MetricsPanelCommandDeps = {
-		scanner,
-		locScanner,
+		scanner: {
+			getCurrentRoot: () => root,
+			getCachedResult: () => undefined,
+			getCachedBreakdown: () => undefined,
+			isScanInProgress: () => false,
+			scan: async (path) => {
+				sizeRoots.push(path!);
+				return options.sizeScan?.(path!);
+			},
+			cancelCurrentScan: () => undefined,
+		},
+		locScanner: {
+			scan: async (path) => {
+				locRoots.push(path);
+				return options.locScan?.(path);
+			},
+			cancelCurrentScan: () => undefined,
+		},
 		sessionState,
-		isPanelOpen: () => panelOpen,
+		isPanelOpen: () => open,
 		getPreferredEditorColumn: () => undefined,
 		sendMessage: (message) => messages.push(message),
 	};
-
 	return {
 		deps,
-		locScanRoots,
 		messages,
-		sessionState,
-		sizeScanRoots,
-		setCurrentRoot: (rootPath: string | undefined) => {
-			currentRoot = rootPath;
+		sizeRoots,
+		locRoots,
+		setRoot: (path: string) => {
+			root = path;
+			sessionState.syncPanelRootPath(path);
 		},
-		setPanelOpen: (open: boolean) => {
-			panelOpen = open;
+		close: () => {
+			open = false;
+			sessionState.clearInternals();
+		},
+		reopen: () => {
+			open = true;
 		},
 	};
 }
 
-test('metrics panel orchestration: discards a size result when the workspace root changes mid-scan', async () => {
-	const scan = createDeferred<ExtendedScanResult | undefined>();
-	const harness = createHarness({ sizeScan: () => scan.promise });
-
-	const run = startSizeScanForPanel(harness.deps);
-	assert.deepEqual(harness.sizeScanRoots, [ROOT_A]);
-	assert.equal(harness.sessionState.getScanState('size'), 'running');
-
-	harness.setCurrentRoot(ROOT_B);
-	scan.resolve(makeExtendedScanResult(ROOT_A));
+test('panel requests: LOC completion is discarded after a root change', async () => {
+	const scan = deferred<LOCResult | undefined>();
+	const h = harness({ locScan: () => scan.promise });
+	const run = startLocScanForPanel(h.deps);
+	h.setRoot(ROOT_B);
+	scan.resolve(result);
 	await run;
-
-	assert.deepEqual(harness.messages, []);
-	assert.equal(harness.sessionState.getScanState('size'), 'running');
-});
-
-test('metrics panel orchestration: ignores LOC completion after the panel closes', async () => {
-	const scan = createDeferred<LOCResult | undefined>();
-	const harness = createHarness({ locScan: () => scan.promise });
-
-	const run = startLocScanForPanel(harness.deps);
-	assert.deepEqual(harness.locScanRoots, [ROOT_A]);
 	assert.deepEqual(
-		harness.messages.map((message) => message.type),
+		h.messages.map((m) => m.type),
 		['locScanStart'],
 	);
+});
 
-	harness.setPanelOpen(false);
-	scan.resolve(makeLocResult());
+test('panel requests: LOC completion is discarded after closing the panel', async () => {
+	const scan = deferred<LOCResult | undefined>();
+	const h = harness({ locScan: () => scan.promise });
+	const run = startLocScanForPanel(h.deps);
+	h.close();
+	scan.resolve(result);
 	await run;
-
 	assert.deepEqual(
-		harness.messages.map((message) => message.type),
+		h.messages.map((m) => m.type),
 		['locScanStart'],
 	);
-	assert.equal(harness.sessionState.getScanState('loc'), 'running');
 });
 
-test('metrics panel orchestration: restores the cached size result after cancellation', async () => {
-	const previous = makeScanResult(ROOT_A);
-	const harness = createHarness({
-		cachedSizeResult: previous,
-		sizeScan: async () => undefined,
-	});
-	harness.sessionState.syncPanelRootPath(ROOT_A);
-	assert.equal(harness.sessionState.beginRun('size'), true);
-	harness.sessionState.completeRunSuccess('size');
-
-	await startSizeScanForPanel(harness.deps, { force: true });
-
-	assert.equal(harness.sessionState.getScanState('size'), 'success');
-	assert.deepEqual(harness.messages, [
-		{
-			type: 'update',
-			data: { scanResult: previous, isScanning: false },
-		},
-	]);
-});
-
-test('metrics panel orchestration: force restarts LOC after success and cancellation allows another run', async () => {
-	const harness = createHarness({ locScan: async () => undefined });
-	harness.sessionState.syncPanelRootPath(ROOT_A);
-	assert.equal(harness.sessionState.beginRun('loc'), true);
-	harness.sessionState.completeRunSuccess('loc');
-
-	await startLocScanForPanel(harness.deps);
-	assert.deepEqual(harness.locScanRoots, []);
-	assert.deepEqual(harness.messages, []);
-
-	await startLocScanForPanel(harness.deps, { force: true });
-
-	assert.deepEqual(harness.locScanRoots, [ROOT_A]);
+test('panel requests: a previous panel cannot publish into a reopened panel or finish its request', async () => {
+	const old = deferred<LOCResult | undefined>();
+	const current = deferred<LOCResult | undefined>();
+	let calls = 0;
+	const h = harness({ locScan: () => (calls++ === 0 ? old.promise : current.promise) });
+	const first = startLocScanForPanel(h.deps);
+	h.close();
+	h.reopen();
+	const second = startLocScanForPanel(h.deps);
+	old.resolve(result);
+	await first;
+	await startLocScanForPanel(h.deps);
+	assert.equal(h.locRoots.length, 2);
+	current.resolve(result);
+	await second;
 	assert.deepEqual(
-		harness.messages.map((message) => message.type),
-		['locScanStart', 'locScanCancelled'],
+		h.messages.map((m) => m.type),
+		['locScanStart', 'locScanStart', 'locResult'],
 	);
-	assert.equal(harness.sessionState.getScanState('loc'), 'never');
+});
+
+test('panel requests: cancellation allows recalculation and duplicate size refreshes coalesce', async () => {
+	const size = deferred<ScanResult | undefined>();
+	const h = harness({ sizeScan: () => size.promise, locScan: async () => undefined });
+	await startLocScanForPanel(h.deps);
+	await startLocScanForPanel(h.deps);
+	assert.equal(h.locRoots.length, 2);
+	assert.deepEqual(
+		h.messages.map((m) => m.type),
+		['locScanStart', 'locScanCancelled', 'locScanStart', 'locScanCancelled'],
+	);
+	const first = startSizeScanForPanel(h.deps);
+	await startSizeScanForPanel(h.deps);
+	assert.deepEqual(h.sizeRoots, [ROOT_A]);
+	size.resolve(undefined);
+	await first;
+	// Size results are published by the completion observer, not by command callbacks.
+	assert.equal(h.messages.filter((m) => m.type === 'update').length, 0);
+});
+
+test('panel requests: errors from an obsolete root cannot overwrite the current panel', async () => {
+	const scan = deferred<LOCResult | undefined>();
+	const h = harness({ locScan: () => scan.promise });
+	const run = startLocScanForPanel(h.deps);
+	h.setRoot(ROOT_B);
+	scan.reject(new Error('old root failed'));
+	await run;
+	assert.deepEqual(
+		h.messages.map((m) => m.type),
+		['locScanStart'],
+	);
 });

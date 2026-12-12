@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import test from 'node:test';
-import { type GitIgnoreRule, loadGitIgnoreRules } from '../../src/core/locScan/filtering/gitignore';
-import { LocPathFilter } from '../../src/core/locScan/filtering/locPathFilter';
-import { NodeFsPort } from '../../src/extension/platform/nodeFsPort';
+import { NodeFsPort } from '../../src/adapters/node/nodeFsPort';
+import { type GitIgnoreRule, loadGitIgnoreRules } from '../../src/modules/loc/application/filtering/gitignore';
+import { LocPathFilter } from '../../src/modules/loc/application/filtering/locPathFilter';
 
 async function createTempRoot(
 	t: test.TestContext,

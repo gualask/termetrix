@@ -16,6 +16,7 @@ docs/**
 **/*.ts
 tsconfig*.json
 esbuild*.mjs
+check-architecture.mjs
 biome.json
 knip.json
 pnpm-lock.yaml

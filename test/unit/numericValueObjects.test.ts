@@ -6,7 +6,7 @@ import {
 	toBoundedRatio,
 	toConcurrencyLimit,
 	toPositiveInt,
-} from '../../src/core/shared/numericValueObjects';
+} from '../../src/shared/numericValueObjects';
 
 test('numericValueObjects: toBoundedRatio clamps and falls back deterministically', () => {
 	assert.equal(toBoundedRatio(2, 0.5), 1);

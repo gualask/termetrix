@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import test from 'node:test';
-
-import { scanProjectSize } from '../../src/core/sizeScan/engine/scanEngine';
-import { NodeFsPort } from '../../src/extension/platform/nodeFsPort';
-import { SIZE_SCAN_DEFAULTS } from '../../src/shared/contracts/sizeScanDefaults';
+import { NodeFsPort } from '../../src/adapters/node/nodeFsPort';
+import { scanProjectSize } from '../../src/modules/size/application/engine/scanEngine';
+import { SIZE_SCAN_DEFAULTS } from '../../src/modules/size/application/scanDefaults';
 
 async function createTempRoot(t: test.TestContext): Promise<{ root: string; base: string }> {
 	const base = path.resolve('out-test', 'tmp');

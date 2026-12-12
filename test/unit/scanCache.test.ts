@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-import type { ExtendedScanResult } from '../../src/extension/types';
-import { ScanCache } from '../../src/extension/vscode/sizeScan/state/scanCache';
+import { ScanCache } from '../../src/modules/size/application/cache/scanCache';
+import type { ExtendedScanResult } from '../../src/modules/size/domain/types';
 
 function makeResult(rootPath: string, totalBytes: number): ExtendedScanResult {
 	return {

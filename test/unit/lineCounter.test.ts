@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { type CommentDef, LANGUAGE_MAP } from '../../src/core/locScan/locConfig';
-import { countCodeLines } from '../../src/core/locScan/metrics/lineCounter';
+import { countCodeLines } from '../../src/modules/loc/domain/lineCounter';
+import { type CommentDef, LANGUAGE_MAP } from '../../src/modules/loc/domain/locConfig';
 
 // ── Shared CommentDef fixtures ────────────────────────────────────────────────
 

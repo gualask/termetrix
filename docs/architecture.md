@@ -1,92 +1,64 @@
-# Termetrix Architecture
+# Architecture
 
-This repo is a **technical-driven** VS Code extension.
+Termetrix is one VS Code extension, organized by capability with Ports & Adapters boundaries. Size and LOC own their algorithms and application lifecycle. VS Code and Node adapters connect them to the editor and filesystem; the webview renders their public results.
 
-The core idea is to keep scanning/metrics logic **independent from VS Code**, and let the extension host layer wire it to VS Code UI (status bar + webview).
+## Ownership
 
-## High-level map
-
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│                              VS Code                                 │
-│  commands • status bar • webview • workspace/editor events • output   │
-└───────────────┬───────────────────────────────────────────────┬──────┘
-                │                                               │
-                │ messages (DTO)                                │ user actions
-                ▼                                               ▼
-┌───────────────────────────────┐                      ┌──────────────────────┐
-│         src/extension/         │                      │       src/ui/        │
-│  - entrypoint + wiring         │                      │ webview (Preact)     │
-│  - VS Code adapters            │◀────── protocol ─────▶│ renders metrics       │
-│  - host-side policy            │                      │ posts commands        │
-└───────────────┬───────────────┘                      └──────────────────────┘
-                │
-                │ calls (ports) + returns results (DTO)
-                ▼
-┌───────────────────────────────┐
-│           src/core/            │
-│  pure scan/metrics engines     │
-│  - size scan                   │
-│  - LOC scan                    │
-│  uses ports for FS + logging   │
-└───────────────┬───────────────┘
-                │
-                │ implements ports
-                ▼
-┌───────────────────────────────┐
-│        src/extension/          │
-│  platform adapters (Node/FS)   │
-└───────────────────────────────┘
+```text
+src/
+  modules/
+    size/
+      api.ts
+      contracts/
+      application/       # execution, cache, filesystem traversal
+      domain/            # metrics, completion rules, breakdown
+    loc/
+      api.ts
+      contracts.ts
+      application/       # execution, traversal, gitignore loading
+      domain/            # line counting, languages, accumulation
+  shared/            # ports, paths, numeric types, execution primitives
+  adapters/
+    node/                # filesystem and process diagnostics
+    vscode/              # workspace roots, settings, commands, status bar, panel
+    webview/
+      protocol.ts        # message envelopes and public result types
+      ui/                # Preact presentation and browser entry point
+    presentation/        # browser-safe formatting shared by both presentations
+  extension.ts           # activation and dependency composition
 ```
 
-## Directories (what goes where)
+A change to LOC counting belongs in the LOC module. A change to cache acceptance belongs in Size. Editor events, panel lifetime and status bar rendering belong in the VS Code adapter. Small editor utilities, such as the terminal shortcut, stay simple adapter components.
 
-- `src/core/`
-  - Pure engines and policies for scanning and metric computation.
-  - Must not import VS Code.
-  - Depends on ports (e.g. FS, logger) and on stable DTOs in `src/shared/contracts/`.
+`shared` contains technical primitives and contracts used across capabilities or adapters. It owns no metric policy, editor state or application configuration. Helpers used by one capability stay with that owner: the concurrency limiter belongs to Size's application engine, and bounded sorted insertion belongs to LOC's domain.
 
-- `src/extension/`
-  - VS Code extension host code: activation, commands, status bar items, webview panel orchestration.
-  - **Allowed** to import `core/`, `shared/`, `protocol/` and use `vscode` APIs.
-  - Structure:
-    - `src/extension/extension.ts`: VS Code `activate()` entrypoint, service wiring.
-    - `src/extension/vscode/`: code that directly depends on `vscode` (commands/status bar/webview/event wiring).
-    - `src/extension/platform/`: Node/platform adapters that implement `core` ports (e.g. filesystem).
-    - `src/extension/support/`: host-only utilities (logger, config, disposables, timers).
+## Boundaries
 
-- `src/ui/`
-  - Webview UI bundle (Preact).
-  - Must not import `core/` or `extension/`.
-  - Uses `src/protocol/` as the message/types surface.
+- External consumers use a module's `api.ts` or public data contracts. They do not import its application or domain internals.
+- Size and LOC do not import each other. Shared technical needs use shared primitives; the editor adapter composes the capabilities.
+- Application code depends on its domain, public contracts and shared ports. Filesystem and logging implementations are injected.
+- Domain code depends on its own domain/contracts and pure shared utilities. It does not depend on application lifecycle or I/O ports.
+- Public data contracts have no implementation dependencies. The webview protocol reuses these serializable types without importing module services.
+- UI code uses the webview protocol and browser-safe presentation helpers. Host adapters do not import UI implementation.
 
-- `src/protocol/`
-  - Transport-level contract between extension host ↔ webview.
-  - Message envelopes, command names, and re-exports of DTOs.
+These rules concern dependencies, not execution placement: both scanning applications still run in the Node extension host. Pure path operations use `node:path`; filesystem I/O stays behind `FsPort`.
 
-- `src/shared/`
-  - Cross-layer stable utilities and DTOs.
-  - `src/shared/contracts/` contains DTOs used across `core`, `extension`, `ui` and re-exported via `protocol`.
+## Scan and presentation lifecycle
 
-## Glossary (reduces naming drift)
+[SizeScanner](../src/modules/size/application/sizeScanner.ts) owns cancellable execution and the bounded cache. Totals and directory metrics are accepted together before completion observers run. Consumers request a public result or a computed breakdown; raw directory metrics stay inside the module.
 
-- **Metrics Panel**: the webview UI that renders Size + LOC (implemented in `src/extension/vscode/metricsPanel/` + `src/ui/`).
-- **Contracts**: stable DTOs shared across layers (`src/shared/contracts/`).
-- **Protocol**: the extension ↔ webview transport surface (`src/protocol/types.ts`), which defines message envelopes and re-exports contract DTOs.
+[LOCScanner](../src/modules/loc/application/locScanner.ts) owns LOC execution and cancellation. Its caller controls when to request or cancel work. The shared [ScanRunner](../src/shared/runtime/scanRunner.ts) gives each execution an identity: cancelled or superseded work cannot publish a result or end a newer run.
 
-## Import rules of thumb (reduce cognitive load)
+The VS Code size adapter supplies workspace roots, automatic refresh triggers and throttled editor events. The panel controller publishes Size updates through the same completion subscription for manual and background scans. Commands request scans; they do not publish a second copy of the result.
 
-- Prefer `src/protocol/types.ts` for anything that crosses the extension ↔ webview boundary (message types, tabs, UI-facing DTOs).
-  - UI re-exports via `src/ui/types.ts`.
-  - Extension re-exports via `src/extension/types.ts`.
-- Use `src/shared/contracts/` directly only when you need a shared **value** (not just a type) and it’s explicitly intended to be stable.
-- Avoid importing `src/shared/contracts/*` from UI components “just because it’s there”; it makes it harder to see what is transport-facing vs internal.
+Panel state owns pending UI requests and preferred editor placement. Closing/resetting the panel or changing roots invalidates those requests. The webview reducer owns the displayed projection and local interaction state remains in its hooks.
 
-## Data flow (runtime)
+Scan policy and product trade-offs are recorded in [decisions](decisions.md).
 
-- Activation wires services in `src/extension/extension.ts`:
-  - Status bar items subscribe to scanner events and render summary state.
-  - Metrics panel (webview) is opened on demand; it sends commands and receives updates.
+## Verification
 
-- Scans run in the extension host:
-  - `core` engines do the scanning; `extension/platform` provides filesystem access; `extension/support` provides config and logging.
+`pnpm check:architecture` checks resolved source dependencies, including type imports, against the boundaries above and rejects cycles. It uses the installed TypeScript compiler's AST API. It runs in `pnpm test` and the prepublish checks.
+
+`pnpm typecheck` covers the host, webview and tests. Tests exercise module behavior with injected filesystems, panel request lifetime, and the path from application completion through the panel controller to the UI reducer. A small VS Code stand-in supplies event/disposal primitives; it does not replace smoke testing in the real editor.
+
+The build keeps two runtime entry points: `src/extension.ts` produces `out/extension.js`, and `src/adapters/webview/ui/main.tsx` produces the assets under `out/webview/`.

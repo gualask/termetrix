@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import test from 'node:test';
-
-import { CanonicalPath } from '../../src/core/shared/pathing/canonicalPath';
-import { ScanRoot } from '../../src/core/shared/pathing/scanRoot';
 import {
 	parsePanelTargetPath,
 	resolvePanelTargetPath,
-} from '../../src/extension/vscode/metricsPanel/commands/panelTargetPath';
+} from '../../src/adapters/vscode/metricsPanel/commands/panelTargetPath';
+import { CanonicalPath } from '../../src/shared/pathing/canonicalPath';
+import { ScanRoot } from '../../src/shared/pathing/scanRoot';
 
 test('canonicalPath: isWithin accepts root and descendants', () => {
 	const root = path.resolve('tmp-root');

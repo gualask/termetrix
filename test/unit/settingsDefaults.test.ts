@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { CONFIG_KEYS, CONFIG_SECTION_IDS } from '../../src/extension/support/constants';
-import { TERMETRIX_SETTINGS_DEFAULTS } from '../../src/shared/contracts/settingsDefaults';
-import { SIZE_SCAN_DEFAULTS } from '../../src/shared/contracts/sizeScanDefaults';
+import { CONFIG_KEYS, CONFIG_SECTION_IDS } from '../../src/adapters/vscode/support/constants';
+import { TERMETRIX_SETTINGS_DEFAULTS } from '../../src/adapters/vscode/support/settingsDefaults';
+import { SIZE_SCAN_DEFAULTS } from '../../src/modules/size/application/scanDefaults';
 
 type PackageJson = {
 	contributes?: {

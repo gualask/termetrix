@@ -10,7 +10,7 @@ const watch = process.argv.includes('--watch');
 
 async function buildExtension() {
 	return esbuild.context({
-		entryPoints: ['src/extension/extension.ts'],
+		entryPoints: ['src/extension.ts'],
 		bundle: true,
 		outfile: 'out/extension.js',
 		platform: 'node',
@@ -25,7 +25,7 @@ async function buildExtension() {
 
 async function buildWebview() {
 	return esbuild.context({
-		entryPoints: ['src/ui/main.tsx'],
+		entryPoints: ['src/adapters/webview/ui/main.tsx'],
 		bundle: true,
 		outdir: 'out/webview',
 		entryNames: 'webview',

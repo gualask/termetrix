@@ -44,7 +44,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["src/core/**"],
+			"includes": ["src/modules/**", "src/shared/**"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -52,61 +52,10 @@
 							"level": "error",
 							"options": {
 								"patterns": [
-									{ "group": ["**/extension/**"], "message": "core must not import extension layer." },
-									{ "group": ["**/ui/**"], "message": "core must not import ui layer." },
-									{ "group": ["**/protocol/**"], "message": "core must not import protocol layer." }
-								]
-							}
-						}
-					}
-				}
-			}
-		},
-		{
-			"includes": ["src/extension/**"],
-			"linter": {
-				"rules": {
-					"style": {
-						"noRestrictedImports": {
-							"level": "error",
-							"options": {
-								"patterns": [{ "group": ["**/ui/**"], "message": "extension must not import ui layer." }]
-							}
-						}
-					}
-				}
-			}
-		},
-		{
-			"includes": ["src/protocol/**"],
-			"linter": {
-				"rules": {
-					"style": {
-						"noRestrictedImports": {
-							"level": "error",
-							"options": {
-								"patterns": [
-									{ "group": ["**/core/**"], "message": "protocol must not import core layer." },
-									{ "group": ["**/extension/**"], "message": "protocol must not import extension layer." },
-									{ "group": ["**/ui/**"], "message": "protocol must not import ui layer." }
-								]
-							}
-						}
-					}
-				}
-			}
-		},
-		{
-			"includes": ["src/ui/**"],
-			"linter": {
-				"rules": {
-					"style": {
-						"noRestrictedImports": {
-							"level": "error",
-							"options": {
-								"patterns": [
-									{ "group": ["**/extension/**"], "message": "ui must not import extension layer." },
-									{ "group": ["**/core/**"], "message": "ui must not import core layer." }
+									{
+										"group": ["vscode", "node:fs", "node:fs/**", "fs", "fs/**", "preact", "preact/**"],
+										"message": "Application and domain code use ports; platform APIs belong to adapters."
+									}
 								]
 							}
 						}

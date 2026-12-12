@@ -1,50 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { MetricsPanelSessionState } from '../../src/adapters/vscode/metricsPanel/state/metricsPanelSessionState';
 
-import { MetricsPanelSessionState } from '../../src/extension/vscode/metricsPanel/state/metricsPanelSessionState';
+const ROOT = '/tmp/termetrix-a';
 
-test('metricsPanelSessionState: begin run gates start policy and supports force restart', () => {
+test('panel session: duplicate requests coalesce until the current request finishes', () => {
 	const state = new MetricsPanelSessionState();
-
-	assert.equal(state.getScanState('size'), 'never');
-	assert.equal(state.beginRun('size'), true);
-	assert.equal(state.getScanState('size'), 'running');
-
-	assert.equal(state.beginRun('size'), false);
-
-	state.completeRunSuccess('size');
-	assert.equal(state.getScanState('size'), 'success');
-	assert.equal(state.beginRun('size'), false);
-
-	assert.equal(state.beginRun('size', true), true);
-	assert.equal(state.getScanState('size'), 'running');
+	state.syncPanelRootPath(ROOT);
+	const request = state.beginRequest('size');
+	assert.ok(request);
+	assert.equal(state.beginRequest('size'), undefined);
+	state.finishRequest(request);
+	assert.ok(state.beginRequest('size'));
 });
 
-test('metricsPanelSessionState: cancel restore keeps previous success only when data exists', () => {
+test('panel session: close and reopen invalidates old callbacks even on the same root', () => {
 	const state = new MetricsPanelSessionState();
-
-	assert.equal(state.beginRun('loc'), true);
-	state.restoreAfterCancel('loc', false);
-	assert.equal(state.getScanState('loc'), 'never');
-
-	assert.equal(state.beginRun('loc'), true);
-	state.completeRunSuccess('loc');
-	assert.equal(state.getScanState('loc'), 'success');
-
-	assert.equal(state.beginRun('loc', true), true);
-	state.restoreAfterCancel('loc', true);
-	assert.equal(state.getScanState('loc'), 'success');
+	state.syncPanelRootPath(ROOT);
+	const old = state.beginRequest('loc')!;
+	state.clearInternals();
+	state.syncPanelRootPath(ROOT);
+	const current = state.beginRequest('loc')!;
+	state.finishRequest(old);
+	assert.equal(state.isCurrentRequest(old, ROOT), false);
+	assert.equal(state.isCurrentRequest(current, ROOT), true);
 });
 
-test('metricsPanelSessionState: root change invalidates root-scoped tab state', () => {
+test('panel session: switching roots invalidates pending requests, equivalent paths do not', () => {
 	const state = new MetricsPanelSessionState();
-
-	state.syncPanelRootPath('/tmp/termetrix-a');
-	assert.equal(state.beginRun('size'), true);
-	state.completeRunSuccess('size');
-	assert.equal(state.getScanState('size'), 'success');
-
+	state.syncPanelRootPath(ROOT);
+	const request = state.beginRequest('loc')!;
+	state.syncPanelRootPath(`${ROOT}/.`);
+	assert.equal(state.isCurrentRequest(request, ROOT), true);
 	state.syncPanelRootPath('/tmp/termetrix-b');
-	assert.equal(state.getScanState('size'), 'never');
-	assert.equal(state.getScanState('loc'), 'never');
+	assert.equal(state.isCurrentRequest(request, ROOT), false);
+	assert.ok(state.beginRequest('loc'));
 });
