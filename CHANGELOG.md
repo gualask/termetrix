@@ -3,7 +3,7 @@
 All notable changes to the Termetrix extension will be documented in this file.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-12
 
 ### Added
 - LOC counting for Astro, Clojure, Dart, Elixir, F#, GraphQL, Groovy, Haskell, Julia, Lua, Objective-C, PowerShell, Protocol Buffers, R, Solidity, Terraform, Visual Basic and Zig, plus the `.mts`, `.cts`, `.kts`, `.cxx`, `.hh`, `.hxx` and `.zsh` extensions
