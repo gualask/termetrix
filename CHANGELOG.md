@@ -7,6 +7,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 
 ### Changed
 - Reduced size-breakdown processing by preparing details only for folders selected for display
+- Raised the minimum supported version to VS Code 1.125, which runs extensions on Node.js 24
 
 ## [1.1.1] - 2026-07-17
 

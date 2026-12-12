@@ -15,7 +15,7 @@ async function buildExtension() {
 		outfile: 'out/extension.js',
 		platform: 'node',
 		format: 'cjs',
-		target: 'node22',
+		target: 'node24',
 		external: ['vscode'],
 		sourcemap: !production,
 		minify: production,

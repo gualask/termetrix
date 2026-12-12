@@ -29,7 +29,7 @@ async function run() {
 		bundle: true,
 		platform: 'node',
 		format: 'cjs',
-		target: 'node22',
+		target: 'node24',
 		outdir: 'out-test/tests',
 		entryNames: '[name]',
 		sourcemap: false,

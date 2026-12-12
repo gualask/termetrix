@@ -28,8 +28,8 @@
     "developer tools"
   ],
   "engines": {
-    "vscode": "^1.109.0",
-    "node": ">=22.0.0"
+    "vscode": "^1.125.0",
+    "node": ">=24.0.0"
   },
   "categories": [
     "Visualization"
@@ -128,8 +128,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@types/node": "22.20.8",
-    "@types/vscode": "^1.109.0",
+    "@types/node": "24.19.5",
+    "@types/vscode": "1.125.0",
     "esbuild": "^0.28.2",
     "knip": "^6.55.0",
     "preact": "^11.3.0",
