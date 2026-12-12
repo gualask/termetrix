@@ -1,7 +1,7 @@
 export type SelectionLike = {
 	isEmpty: boolean;
 	start: { line: number };
-	end: { line: number };
+	end: { line: number; character: number };
 };
 
 export type TextEditorLike = {
@@ -9,14 +9,18 @@ export type TextEditorLike = {
 };
 
 /**
- * Counts selected lines for a single selection (inclusive on both ends for display purposes).
+ * Counts the lines that a selection highlights.
+ * Selecting whole lines ends at the start of the next one, which has nothing selected and does not count.
  * Pure helper: no I/O, no mutable state.
  * @param selection - Selection-like object to count.
  * @returns Number of selected lines.
  */
 export function countSelectedLines(selection: SelectionLike): number {
 	const { isEmpty, start, end } = selection;
-	return isEmpty ? 0 : Math.abs(end.line - start.line) + 1;
+	if (isEmpty) return 0;
+	// VS Code keeps `start` before `end` even when the user selects backwards.
+	const endsBeforeText = end.line > start.line && end.character === 0;
+	return end.line - start.line + (endsBeforeText ? 0 : 1);
 }
 
 /**

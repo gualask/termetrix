@@ -42,6 +42,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 - `termetrix.autoRefresh.minutes` set to 0, or to a very large value, rescanned continuously
 - LOC follows git for `.gitignore` patterns with character classes (`[Oo]bj/`), `**/`, inner separators (`docs/build`) and escaped `\!`
 - On Windows, LOC included nested `node_modules`, `dist` and other default-excluded folders
+- Selecting whole lines counted one line too many in the status bar
 - In narrow panels, different folders could look the same because their names were cut
 - In narrow panels, the info tooltips were cut on the left
 - Screen readers did not announce folder sizes and file line counts in the panel

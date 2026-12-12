@@ -9,14 +9,22 @@ import {
 	type TextEditorLike,
 } from '../../src/adapters/vscode/statusBar/selectionLines/selectionLineCounter';
 
-test('selectionLineCounter: countSelectedLines handles empty and non-empty selections', () => {
-	const emptySelection: SelectionLike = { isEmpty: true, start: { line: 3 }, end: { line: 3 } };
-	const forwardSelection: SelectionLike = { isEmpty: false, start: { line: 2 }, end: { line: 5 } };
-	const reverseSelection: SelectionLike = { isEmpty: false, start: { line: 9 }, end: { line: 4 } };
+function selection(startLine: number, endLine: number, endCharacter: number): SelectionLike {
+	return { isEmpty: false, start: { line: startLine }, end: { line: endLine, character: endCharacter } };
+}
 
-	assert.equal(countSelectedLines(emptySelection), 0);
-	assert.equal(countSelectedLines(forwardSelection), 4);
-	assert.equal(countSelectedLines(reverseSelection), 6);
+test('selectionLineCounter: a cursor without a selection counts no lines', () => {
+	assert.equal(countSelectedLines({ isEmpty: true, start: { line: 3 }, end: { line: 3, character: 7 } }), 0);
+});
+
+test('selectionLineCounter: the first and last line count even when only partly selected', () => {
+	assert.equal(countSelectedLines(selection(2, 2, 5)), 1);
+	assert.equal(countSelectedLines(selection(2, 5, 1)), 4);
+});
+
+test('selectionLineCounter: selecting whole lines does not count the line where the selection stops', () => {
+	assert.equal(countSelectedLines(selection(2, 3, 0)), 1);
+	assert.equal(countSelectedLines(selection(2, 5, 0)), 3);
 });
 
 test('selectionLineCounter: getSelectedLineCount returns zero without active editor', () => {
@@ -25,17 +33,14 @@ test('selectionLineCounter: getSelectedLineCount returns zero without active edi
 
 test('selectionLineCounter: getSelectedLineCount uses active editor selection', () => {
 	const editor: TextEditorLike = {
-		selection: { isEmpty: false, start: { line: 10 }, end: { line: 12 } },
+		selection: selection(10, 12, 4),
 	};
 
 	assert.equal(getSelectedLineCount(editor), 3);
 });
 
 test('selectionLineCounter: getSelectedLineCountFromSelections uses primary selection', () => {
-	const selections: SelectionLike[] = [
-		{ isEmpty: false, start: { line: 1 }, end: { line: 2 } },
-		{ isEmpty: false, start: { line: 10 }, end: { line: 20 } },
-	];
+	const selections = [selection(1, 2, 4), selection(10, 20, 4)];
 
 	assert.equal(getSelectedLineCountFromSelections(selections), 2);
 	assert.equal(getSelectedLineCountFromSelections([]), 0);
