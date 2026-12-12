@@ -1,23 +1,15 @@
 import { configManager } from '../../../support/configManager';
 import type { MessageToExtension } from '../../../types';
-import { createBreakdownMessage, createUpdateMessage } from '../../messages';
+import { createSizeUpdateMessage } from '../../messages';
 import { getSyncedPanelRootOrSendNoRoot } from '../metricsPanelCommandUtils';
 import type { MetricsPanelCommandDeps, MetricsPanelCommandHandler } from '../types';
 import { startLocScanForPanel } from './loc';
 
 function onReady(deps: MetricsPanelCommandDeps): void {
-	const root = getSyncedPanelRootOrSendNoRoot(deps);
-	if (!root) return;
+	if (!getSyncedPanelRootOrSendNoRoot(deps)) return;
 
-	const cached = deps.scanner.getCachedResult(root);
-	// Reflect any in-progress scan (e.g. startup scan still running when the panel opens).
-	deps.sendMessage(
-		createUpdateMessage({ hasRoot: true, scanResult: cached, isScanning: deps.scanner.isScanInProgress() }),
-	);
-
-	// Send cached breakdown immediately if available (full scan ran before panel opened).
-	const breakdown = deps.scanner.getCachedBreakdown(root);
-	if (breakdown) deps.sendMessage(createBreakdownMessage(breakdown));
+	// Covers a scan that ended before the panel opened and one still running.
+	deps.sendMessage(createSizeUpdateMessage(deps.scanner));
 
 	const panelConfig = configManager.getPanelConfig();
 	if (panelConfig.autoScanLoc) void startLocScanForPanel(deps);

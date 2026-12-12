@@ -54,37 +54,23 @@ export function getSyncedPanelRootOrSendNoRoot(deps: PanelScanDeps): string | un
 	return rootPath;
 }
 
-/**
- * Sends a recoverable error message to the webview.
- * @param deps - Messaging dependency.
- * @param message - Human-readable message.
- * @param code - Stable error code string.
- * @returns void
- */
-function sendPanelError(
+/** Logs the cause of a failed command and tells the user what did not work. */
+function reportCommandFailure(
 	deps: { sendMessage: (message: MessageFromExtension) => void },
-	message: string,
-	code: string,
+	error: PanelCommandErrorSpec,
+	cause: unknown,
 ): void {
-	deps.sendMessage(
-		createErrorMessage({
-			message,
-			code,
-			recoverable: true,
-		}),
-	);
+	logger.error(error.logLabel, cause);
+	deps.sendMessage(createErrorMessage({ message: error.message }));
 }
 
-interface RunPanelParams<TResult> {
+interface RunPanelParams {
 	deps: {
 		isPanelOpen: () => boolean;
 		sendMessage: (message: MessageFromExtension) => void;
 	};
 	error: PanelCommandErrorSpec;
-	run: () => Promise<TResult>;
-	onBeforeRun?: () => void;
-	onSuccess?: (result: TResult) => void;
-	onError?: (error: unknown) => void;
+	run: () => Promise<unknown>;
 }
 
 interface RunPanelScanParams<TResult> {
@@ -101,18 +87,12 @@ interface RunPanelScanParams<TResult> {
  * Executes a plain command handler and reports failures back to the webview.
  * @returns Promise resolving once the handler completes.
  */
-export async function runPanelCommand<TResult>(params: RunPanelParams<TResult>): Promise<void> {
+export async function runPanelCommand(params: RunPanelParams): Promise<void> {
 	if (!params.deps.isPanelOpen()) return;
-	params.onBeforeRun?.();
 	try {
-		const result = await params.run();
-		if (!params.deps.isPanelOpen()) return;
-		params.onSuccess?.(result);
+		await params.run();
 	} catch (error) {
-		if (!params.deps.isPanelOpen()) return;
-		logger.error(`${params.error.logLabel}: ${error instanceof Error ? error.message : String(error)}`);
-		sendPanelError(params.deps, params.error.message, params.error.code);
-		params.onError?.(error);
+		if (params.deps.isPanelOpen()) reportCommandFailure(params.deps, params.error, error);
 	}
 }
 
@@ -136,8 +116,7 @@ export async function runPanelScanCommand<TResult>(params: RunPanelScanParams<TR
 		if (isCurrent()) params.onSuccess?.(result, rootPath);
 	} catch (error) {
 		if (!isCurrent()) return;
-		logger.error(`${params.error.logLabel}: ${error instanceof Error ? error.message : String(error)}`);
-		sendPanelError(params.deps, params.error.message, params.error.code);
+		reportCommandFailure(params.deps, params.error, error);
 		params.onError?.(rootPath, error);
 	} finally {
 		params.deps.sessionState.finishRequest(request);

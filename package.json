@@ -35,7 +35,8 @@
     "Visualization"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:termetrixMetricsPanel"
   ],
   "main": "./out/extension.js",
   "capabilities": {
@@ -100,7 +101,7 @@
           "type": "number",
           "default": 50000,
           "minimum": 1,
-          "description": "Maximum number of directories to scan (partial results are shown if the limit is reached)"
+          "description": "Maximum number of folders to scan (partial results are shown if the limit is reached)"
         },
         "termetrix.statusBar.showTerminalButton": {
           "type": "boolean",

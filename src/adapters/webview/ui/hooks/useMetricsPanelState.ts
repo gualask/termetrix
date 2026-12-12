@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'preact/hooks';
 import { initialMetricsPanelState, metricsPanelReducer } from '../metricsPanelReducer';
-import type { ErrorData, LOCResult, MessageFromExtension, ProgressData, SizeBreakdownResult, ViewData } from '../types';
+import type { ErrorData, LOCResult, MessageFromExtension, ProgressData, ViewData } from '../types';
 import {
 	postCalculateLOC,
 	postCancelScan,
 	postOpenFile,
+	postOpenScanLimitSetting,
 	postReady,
 	postRefresh,
 	postRevealInExplorer,
@@ -12,12 +13,12 @@ import {
 
 interface SizeSlice {
 	viewData: ViewData;
-	breakdown: SizeBreakdownResult | null;
 	progressData: ProgressData | null;
 	isCollapsed: boolean;
 	actions: {
 		refreshOrCancelScan: () => void;
 		revealInExplorer: (path: string) => void;
+		openScanLimitSetting: () => void;
 		toggleCollapse: () => void;
 	};
 }
@@ -87,16 +88,16 @@ export function useMetricsPanelState(): State {
 	const size = useMemo<SizeSlice>(
 		() => ({
 			viewData: state.viewData,
-			breakdown: state.breakdown,
 			progressData: state.progressData,
 			isCollapsed: isSizeCollapsed,
 			actions: {
 				refreshOrCancelScan,
 				revealInExplorer: postRevealInExplorer,
+				openScanLimitSetting: postOpenScanLimitSetting,
 				toggleCollapse: toggleSizeCollapse,
 			},
 		}),
-		[state.viewData, state.breakdown, state.progressData, isSizeCollapsed, refreshOrCancelScan, toggleSizeCollapse],
+		[state.viewData, state.progressData, isSizeCollapsed, refreshOrCancelScan, toggleSizeCollapse],
 	);
 
 	const loc = useMemo<LocSlice>(

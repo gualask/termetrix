@@ -17,7 +17,8 @@
 
 .tmx-icon-button:focus-visible,
 .tmx-row:focus-visible,
-.tmx-info-tooltip:focus-visible {
+.tmx-info-tooltip:focus-visible,
+.warning-banner-action:focus-visible {
 	outline: 2px solid var(--vscode-focusBorder);
 	outline-offset: 1px;
 }
@@ -161,20 +162,30 @@
 }
 
 .tmx-metric-actions {
+	/* The info tooltip aligns to this group, not to its button, so it does not leave a narrow panel. */
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
 	flex-shrink: 0;
 }
 
+/* Header buttons share their box, so that they all are as easy to hit. */
+.tmx-icon-button,
 .tmx-info-tooltip {
-	position: relative;
-	display: inline-flex;
+	flex-shrink: 0;
+	display: flex;
 	align-items: center;
-	background: transparent;
-	border: none;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
 	padding: 0;
-	margin: 0;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: var(--tmx-radius-sm);
+}
+
+.tmx-info-tooltip {
 	color: inherit;
 	font: inherit;
 	opacity: 0.7;
@@ -201,18 +212,8 @@
 }
 
 .tmx-icon-button {
-	flex-shrink: 0;
-	width: 26px;
-	height: 26px;
-	padding: 0;
-	background: transparent;
 	color: var(--vscode-icon-foreground, var(--vscode-foreground));
-	border: 1px solid transparent;
-	border-radius: var(--tmx-radius-sm);
 	cursor: pointer;
-	display: flex;
-	align-items: center;
-	justify-content: center;
 	transition:
 		background 0.1s,
 		border-color 0.1s,
@@ -281,7 +282,7 @@
 		transform 0.12s ease,
 		visibility 0.12s ease;
 	width: max-content;
-	max-width: min(320px, calc(100vw - 24px));
+	max-width: min(320px, calc(100vw - 48px));
 	white-space: normal;
 	overflow-wrap: anywhere;
 }

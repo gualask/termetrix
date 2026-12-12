@@ -48,6 +48,10 @@ export function postOpenFile(path: string): void {
 	postToExtension({ command: 'openFile', path });
 }
 
+export function postOpenScanLimitSetting(): void {
+	postToExtension({ command: 'openScanLimitSetting' });
+}
+
 export function postReset(): void {
 	postToExtension({ command: 'reset' });
 }

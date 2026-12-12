@@ -12,12 +12,16 @@ export const COMMAND_IDS = {
 
 export const OUTPUT_CHANNEL_NAME = 'Termetrix' as const;
 
+/** Codicon of the status bar item and of the panel tab, so that one recalls the other. */
+export const METRICS_ICON_ID = 'database' as const;
+
 export const METRICS_PANEL_VIEW_TYPE = 'termetrixMetricsPanel' as const;
 export const METRICS_PANEL_TITLE = 'Termetrix Metrics' as const;
 
 export const VSCODE_COMMAND_IDS = {
 	revealInExplorer: 'revealInExplorer',
 	focusTerminal: 'workbench.action.terminal.focus',
+	openSettings: 'workbench.action.openSettings',
 } as const;
 
 export const CONFIG_SECTION_IDS = {

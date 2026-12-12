@@ -15,6 +15,7 @@ import type { SizeBreakdownResult } from '../../modules/size/contracts/sizeBreak
 export type { LOCResult } from '../../modules/loc/contracts';
 export type { ProgressData } from '../../modules/size/contracts/progress';
 export type { ScanResult } from '../../modules/size/contracts/scan';
+export { isScanLimit } from '../../modules/size/contracts/scan';
 export type {
 	SizeBreakdownEntry,
 	SizeBreakdownOthers,
@@ -28,15 +29,13 @@ export interface ViewData {
 	hasRoot: boolean;
 	isScanning: boolean;
 	scanResult?: ScanResult;
+	/** From the same scan as `scanResult`: present whenever that is. */
+	breakdown?: SizeBreakdownResult;
 }
 
 export interface ErrorData {
 	/** Error message to display */
 	message: string;
-	/** Optional error code for categorization */
-	code?: string;
-	/** Whether the error is recoverable */
-	recoverable?: boolean;
 }
 
 export type MessageFromExtension =
@@ -48,7 +47,6 @@ export type MessageFromExtension =
 	| { type: 'locResult'; data: LOCResult }
 	/** The LOC scan ended without a result (cancelled or failed). */
 	| { type: 'locScanCancelled' }
-	| { type: 'deepScanResult'; data: SizeBreakdownResult }
 	| { type: 'error'; data: ErrorData };
 
 export type MessageToExtension =
@@ -66,4 +64,6 @@ export type MessageToExtension =
 	| { command: 'refresh' }
 	| { command: 'cancelScan'; target: 'size' | 'loc' }
 	| { command: 'calculateLOC' }
+	/** Opens the setting of the limit that stopped the last size scan. */
+	| { command: 'openScanLimitSetting' }
 	| { command: 'reset' };

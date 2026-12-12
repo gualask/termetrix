@@ -32,8 +32,8 @@ test('status bar tooltip: the scan time stays true however long the tooltip live
 });
 
 test('status bar tooltip: names the folder only when a label is given', () => {
-	assert.match(renderTooltip('api'), /Folder.*api/);
-	assert.doesNotMatch(renderTooltip(), /Folder/);
+	assert.match(renderTooltip('api'), /\*\*Folder\*\*: api/);
+	assert.doesNotMatch(renderTooltip(), /\*\*Folder\*\*/);
 });
 
 test('status bar tooltip: counts do not depend on the system locale', () => {

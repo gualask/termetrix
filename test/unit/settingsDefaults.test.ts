@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { CONFIG_KEYS, CONFIG_SECTION_IDS } from '../../src/adapters/vscode/support/constants';
+import { CONFIG_KEYS, CONFIG_SECTION_IDS, METRICS_PANEL_VIEW_TYPE } from '../../src/adapters/vscode/support/constants';
 import { TERMETRIX_SETTINGS_DEFAULTS } from '../../src/adapters/vscode/support/settingsDefaults';
 import { SIZE_SCAN_DEFAULTS } from '../../src/modules/size/application/scanDefaults';
 
 type PackageJson = {
+	activationEvents?: string[];
 	contributes?: {
 		configuration?: {
 			properties?: Record<string, { default?: unknown }>;
@@ -79,4 +80,8 @@ test('package.json settings defaults match TERMETRIX_SETTINGS_DEFAULTS', () => {
 		getDefault(props, `${logging}.${CONFIG_KEYS.logging.verbose}`),
 		TERMETRIX_SETTINGS_DEFAULTS.logging.verbose,
 	);
+});
+
+test('package.json activates the extension when VS Code restores the metrics panel', () => {
+	assert.ok(readPackageJson().activationEvents?.includes(`onWebviewPanel:${METRICS_PANEL_VIEW_TYPE}`));
 });

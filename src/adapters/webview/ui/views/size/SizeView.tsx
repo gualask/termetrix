@@ -11,6 +11,7 @@ import {
 	Timer,
 	TriangleAlert,
 } from 'lucide-preact';
+import { isScanLimit } from '../../../protocol';
 import { EmptyState } from '../../components/EmptyState';
 import { IconButton } from '../../components/IconButton';
 import { InfoTooltip } from '../../components/InfoTooltip';
@@ -18,7 +19,7 @@ import { LoadingState } from '../../components/LoadingState';
 import { MetricsHeader } from '../../components/MetricsHeader';
 import { ViewLayout } from '../../components/ViewLayout';
 import { useRelativeTime } from '../../hooks/useRelativeTime';
-import type { ProgressData, SizeBreakdownResult, ViewData } from '../../types';
+import type { ProgressData, ViewData } from '../../types';
 import { formatBytes, formatCount, formatIncompleteReason } from '../../utils';
 import { SizeChart } from './SizeChart';
 import { formatLoadingLabel, formatScanSummaryValue } from './sizeFormatters';
@@ -27,28 +28,84 @@ const SIZE_TOOLTIP_LINES = ['Top folders by disk usage', 'Only the heaviest are 
 
 interface Props {
 	viewData: ViewData;
-	breakdown: SizeBreakdownResult | null;
 	progressData: ProgressData | null;
 	isCollapsed: boolean;
 	onRefreshOrCancelScan: () => void;
 	onRevealInExplorer: (path: string) => void;
+	onOpenScanLimitSetting: () => void;
 	onToggleCollapse: () => void;
 }
 
+// --- Sub-components ---
+
+function buildScanSummary(viewData: ViewData, scannedLabel: string | undefined, loadingLabel: string) {
+	const { scanResult, isScanning } = viewData;
+	return [
+		{
+			title: 'Folders scanned',
+			icon: <Folder size={14} aria-hidden="true" />,
+			content: formatScanSummaryValue(scanResult?.metadata, 'directoriesScanned'),
+		},
+		{
+			title: 'Scan duration',
+			icon: <Timer size={14} aria-hidden="true" />,
+			content: formatScanSummaryValue(scanResult?.metadata, 'duration'),
+		},
+		...(scanResult?.skippedCount && scanResult.skippedCount > 0
+			? [
+					{
+						title: 'Skipped entries',
+						icon: <FolderX size={14} aria-hidden="true" />,
+						content: `${formatCount(scanResult.skippedCount)} skipped (unreadable)`,
+					},
+				]
+			: []),
+		...(scannedLabel && !isScanning
+			? [{ title: 'Last scanned', icon: <Clock size={14} aria-hidden="true" />, content: scannedLabel }]
+			: []),
+		...(scanResult && isScanning
+			? [
+					{
+						title: 'Scan in progress',
+						icon: <LoaderCircle size={14} class="spinner" aria-hidden="true" />,
+						content: loadingLabel,
+					},
+				]
+			: []),
+	];
+}
+
+function IncompleteScanWarning({ viewData, onOpenSetting }: { viewData: ViewData; onOpenSetting: () => void }) {
+	const { scanResult, isScanning } = viewData;
+	if (!scanResult?.incomplete || isScanning) return null;
+
+	return (
+		<div class="warning-banner">
+			<TriangleAlert size={14} aria-hidden="true" />
+			<span>Scan incomplete: {formatIncompleteReason(scanResult.incompleteReason)}</span>
+			{isScanLimit(scanResult.incompleteReason) && (
+				<button type="button" class="warning-banner-action" onClick={onOpenSetting}>
+					Open setting
+				</button>
+			)}
+		</div>
+	);
+}
+
+// --- Main component ---
+
 export function SizeView({
 	viewData,
-	breakdown,
 	progressData,
 	isCollapsed,
 	onRefreshOrCancelScan,
 	onRevealInExplorer,
+	onOpenScanLimitSetting,
 	onToggleCollapse,
 }: Props) {
-	const scanResult = viewData.scanResult;
-	const { hasRoot } = viewData;
-	const showIncompleteWarning = Boolean(scanResult?.incomplete && !viewData.isScanning);
+	const { hasRoot, scanResult, breakdown } = viewData;
 	const scannedLabel = useRelativeTime(scanResult?.metadata.endTime);
-	const loadingLabel = formatLoadingLabel(viewData.isScanning, progressData);
+	const loadingLabel = formatLoadingLabel(progressData);
 
 	const CollapseIcon = isCollapsed ? ChevronRight : ChevronDown;
 
@@ -61,39 +118,7 @@ export function SizeView({
 				icon: <HardDrive size={22} class="tmx-metric-primaryIcon" aria-hidden="true" />,
 				value: scanResult ? formatBytes(scanResult.totalBytes) : '—',
 			}}
-			secondary={[
-				{
-					title: 'Folders scanned',
-					icon: <Folder size={14} aria-hidden="true" />,
-					content: formatScanSummaryValue(scanResult?.metadata, 'directoriesScanned'),
-				},
-				{
-					title: 'Scan duration',
-					icon: <Timer size={14} aria-hidden="true" />,
-					content: formatScanSummaryValue(scanResult?.metadata, 'duration'),
-				},
-				...(scanResult?.skippedCount && scanResult.skippedCount > 0
-					? [
-							{
-								title: 'Skipped entries',
-								icon: <FolderX size={14} aria-hidden="true" />,
-								content: `${formatCount(scanResult.skippedCount)} skipped (unreadable)`,
-							},
-						]
-					: []),
-				...(scannedLabel && !viewData.isScanning
-					? [{ title: 'Last scanned', icon: <Clock size={14} aria-hidden="true" />, content: scannedLabel }]
-					: []),
-				...(scanResult && viewData.isScanning
-					? [
-							{
-								title: 'Scan in progress',
-								icon: <LoaderCircle size={14} class="spinner" aria-hidden="true" />,
-								content: loadingLabel,
-							},
-						]
-					: []),
-			]}
+			secondary={buildScanSummary(viewData, scannedLabel, loadingLabel)}
 			actions={
 				<>
 					<InfoTooltip lines={SIZE_TOOLTIP_LINES} />
@@ -136,12 +161,7 @@ export function SizeView({
 			) : breakdown ? (
 				// During a refresh the last breakdown stays visible and usable until the new one replaces it.
 				<div class="tmx-panel-card tmx-panel-fixed">
-					{showIncompleteWarning && (
-						<div class="warning-banner">
-							<TriangleAlert size={14} aria-hidden="true" />
-							<span>Scan incomplete: {formatIncompleteReason(scanResult?.incompleteReason)}</span>
-						</div>
-					)}
+					<IncompleteScanWarning viewData={viewData} onOpenSetting={onOpenScanLimitSetting} />
 					<SizeChart
 						breakdown={breakdown}
 						totalBytes={scanResult?.totalBytes ?? 0}
@@ -149,10 +169,10 @@ export function SizeView({
 						isLoading={viewData.isScanning}
 					/>
 				</div>
-			) : !scanResult && !viewData.isScanning ? (
-				<EmptyState variant="panel" message="Project size not scanned yet." hint="Use the refresh button to scan." />
-			) : (
+			) : viewData.isScanning ? (
 				<LoadingState label={loadingLabel} />
+			) : (
+				<EmptyState variant="panel" message="Project size not scanned yet." hint="Use the refresh button to scan." />
 			)}
 		</ViewLayout>
 	);

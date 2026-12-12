@@ -1,11 +1,5 @@
-import type {
-	ErrorData,
-	LOCResult,
-	MessageFromExtension,
-	ProgressData,
-	ScanResult,
-	SizeBreakdownResult,
-} from '../types';
+import type { ProjectSizeScanner } from '../sizeScan/projectSizeScanner';
+import type { ErrorData, LOCResult, MessageFromExtension, ProgressData } from '../types';
 
 /** Creates a `scanStart` message signalling that a size scan has begun. */
 export function createScanStartMessage(): MessageFromExtension {
@@ -38,10 +32,7 @@ export function createLocScanCancelledMessage(): MessageFromExtension {
 	return { type: 'locScanCancelled' };
 }
 
-/**
- * Creates a recoverable `error` message to display in the panel.
- * @param data - Error payload including message, code, and recoverability flag.
- */
+/** Creates an `error` message to display in the panel. */
 export function createErrorMessage(data: ErrorData): MessageFromExtension {
 	return { type: 'error', data };
 }
@@ -51,28 +42,22 @@ export function createNoRootMessage(): MessageFromExtension {
 	return { type: 'noRoot' };
 }
 
-/** Wraps an application result in the webview transport envelope. */
-export function createBreakdownMessage(breakdown: SizeBreakdownResult): MessageFromExtension {
-	return { type: 'deepScanResult', data: breakdown };
-}
-
 /**
- * Creates an `update` message reflecting the latest scan result and scanning state.
- * @param params.hasRoot - Whether a project root is available.
- * @param params.scanResult - Most recent scan result (may be undefined before any scan).
- * @param params.isScanning - Whether a scan is currently in progress.
+ * Creates an `update` message with everything the panel shows about Size.
+ * One message for total and breakdown: the panel never shows one scan's total with another's folders.
+ * @param scanner - Source of the current root and its cached scan.
  */
-export function createUpdateMessage(params: {
-	hasRoot: boolean;
-	scanResult: ScanResult | undefined;
-	isScanning: boolean;
-}): MessageFromExtension {
+export function createSizeUpdateMessage(
+	scanner: Pick<ProjectSizeScanner, 'getCurrentRoot' | 'getCachedResult' | 'getCachedBreakdown' | 'isScanInProgress'>,
+): MessageFromExtension {
+	const root = scanner.getCurrentRoot();
 	return {
 		type: 'update',
 		data: {
-			hasRoot: params.hasRoot,
-			scanResult: params.scanResult,
-			isScanning: params.isScanning,
+			hasRoot: Boolean(root),
+			isScanning: scanner.isScanInProgress(),
+			scanResult: root ? scanner.getCachedResult(root) : undefined,
+			breakdown: root ? scanner.getCachedBreakdown(root) : undefined,
 		},
 	};
 }

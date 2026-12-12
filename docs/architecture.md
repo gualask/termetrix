@@ -49,9 +49,9 @@ These rules concern dependencies, not execution placement: both scanning applica
 
 [LOCScanner](../src/modules/loc/application/locScanner.ts) owns LOC execution and cancellation. Its caller controls when to request or cancel work. The shared [ScanRunner](../src/shared/runtime/scanRunner.ts) gives each execution an identity: cancelled or superseded work cannot publish a result or end a newer run.
 
-The VS Code size adapter supplies workspace roots, automatic refresh triggers and throttled editor events. The panel controller publishes Size updates through the same completion subscription for manual and background scans. Commands request scans; they do not publish a second copy of the result.
+The VS Code size adapter supplies workspace roots, automatic refresh triggers and throttled editor events. The panel controller publishes Size updates through the same completion subscription for manual and background scans, with the total and its breakdown in one message. Commands request scans; they do not publish a second copy of the result.
 
-Panel state owns pending UI requests and preferred editor placement. Closing/resetting the panel or changing roots invalidates those requests. Closing the panel also cancels LOC, but not the size scan, which feeds the status bar too. After a root change LOC is recounted only once the panel is visible. The webview reducer owns the displayed projection and local interaction state remains in its hooks.
+Panel state owns pending UI requests and preferred editor placement. Closing/resetting the panel or changing roots invalidates those requests. Closing the panel also cancels LOC, but not the size scan, which feeds the status bar too. VS Code restores the panel after a window reload, when its tab is shown; opening the panel before that replaces the empty tab, so only one panel exists. After a root change LOC is recounted only once the panel is visible. The webview reducer owns the displayed projection and local interaction state remains in its hooks.
 
 Scan policy and product trade-offs are recorded in [decisions](decisions.md).
 
@@ -59,6 +59,6 @@ Scan policy and product trade-offs are recorded in [decisions](decisions.md).
 
 `pnpm check:architecture` checks resolved source dependencies, including type imports, against the boundaries above and rejects cycles. It uses the installed TypeScript compiler's AST API. It runs in `pnpm test` and the prepublish checks.
 
-`pnpm typecheck` covers the host, webview and tests. Tests exercise module behavior with injected filesystems, panel request lifetime, and the path from application completion through the panel controller to the UI reducer. A small VS Code stand-in supplies event/disposal primitives; it does not replace smoke testing in the real editor.
+`pnpm typecheck` covers the host, webview and tests. Tests exercise module behavior with injected filesystems, panel request lifetime, and the path from application completion through the panel controller to the UI reducer. A small VS Code stand-in supplies the events, disposal and plain data types that the adapters use, and tests replace the editor calls they expect; it does not replace smoke testing in the real editor.
 
 The build keeps two runtime entry points: `src/extension.ts` produces `out/extension.js`, and `src/adapters/webview/ui/main.tsx` produces the assets under `out/webview/`.

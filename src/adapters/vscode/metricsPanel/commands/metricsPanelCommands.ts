@@ -3,6 +3,7 @@ import { createBootstrapHandlers } from './handlers/bootstrap';
 import { createLocHandlers } from './handlers/loc';
 import { createNavigationHandlers } from './handlers/navigation';
 import { createResetHandlers } from './handlers/reset';
+import { createSettingsHandlers } from './handlers/settings';
 import { createSizeHandlers } from './handlers/size';
 import type { MetricsPanelCommandDeps, MetricsPanelCommandHandler } from './types';
 
@@ -21,6 +22,7 @@ export function createMetricsPanelCommandHandlers(
 		...createNavigationHandlers(deps),
 		...createSizeHandlers(deps),
 		...createLocHandlers(deps),
+		...createSettingsHandlers(deps),
 		...createResetHandlers(deps),
 	} satisfies Record<MessageToExtension['command'], MetricsPanelCommandHandler>;
 

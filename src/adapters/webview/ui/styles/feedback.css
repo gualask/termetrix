@@ -13,8 +13,32 @@
 	border-color: var(--vscode-inputValidation-warningBorder);
 	color: var(--vscode-inputValidation-warningForeground);
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
+	gap: 4px 8px;
+}
+
+.warning-banner > svg {
+	flex-shrink: 0;
+}
+
+.warning-banner > span {
+	/* Below this width the action moves under the text. */
+	flex: 1 1 140px;
+}
+
+.warning-banner-action {
+	flex-shrink: 0;
+	margin-left: auto;
+	padding: 4px;
+	background: transparent;
+	border: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	white-space: nowrap;
+	cursor: pointer;
 }
 
 .error-banner {
@@ -38,19 +62,9 @@
 	margin-top: 1px;
 }
 
-.error-banner-content {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-
 .error-banner-message {
+	flex: 1;
 	font-weight: 500;
-}
-.error-banner-details {
-	font-size: var(--tmx-font-small);
-	opacity: 0.9;
 }
 
 .error-banner-dismiss {

@@ -67,8 +67,7 @@ export async function scanProjectSize({
 		context: traversal,
 		maxDirectoryConcurrency,
 		onProgress,
-		onDirectoryError: (err) =>
-			logger.error(`Directory worker error: ${err instanceof Error ? err.message : String(err)}`),
+		onDirectoryError: (err) => logger.error('Directory worker error', err),
 		runOneDirectory: async (currentPath) => processDirectory(currentPath, traversal),
 	});
 

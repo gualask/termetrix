@@ -10,10 +10,7 @@ export function ErrorBanner({ error, onDismiss }: Props) {
 	return (
 		<div class="error-banner" role="alert" aria-live="assertive">
 			<TriangleAlert size={18} class="error-banner-icon" aria-hidden="true" />
-			<div class="error-banner-content">
-				<div class="error-banner-message">{error.message}</div>
-				{error.code && <div class="error-banner-details">Error code: {error.code}</div>}
-			</div>
+			<div class="error-banner-message">{error.message}</div>
 			{onDismiss && (
 				<button
 					type="button"

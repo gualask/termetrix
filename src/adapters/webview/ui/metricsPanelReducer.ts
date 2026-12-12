@@ -1,11 +1,10 @@
-import type { ErrorData, LOCResult, MessageFromExtension, ProgressData, SizeBreakdownResult, ViewData } from './types';
+import type { ErrorData, LOCResult, MessageFromExtension, ProgressData, ViewData } from './types';
 
 type MetricsPanelInternalState = {
 	isReady: boolean;
 	viewData: ViewData;
 	locResult: LOCResult | null;
 	isCalculatingLOC: boolean;
-	breakdown: SizeBreakdownResult | null;
 	progressData: ProgressData | null;
 	error: ErrorData | null;
 };
@@ -17,7 +16,6 @@ export const initialMetricsPanelState: MetricsPanelInternalState = {
 	viewData: { hasRoot: false, isScanning: false, scanResult: undefined },
 	locResult: null,
 	isCalculatingLOC: false,
-	breakdown: null,
 	progressData: null,
 	error: null,
 };
@@ -27,7 +25,7 @@ function clearProgressData(state: MetricsPanelInternalState): MetricsPanelIntern
 }
 
 function beginSizeScan(state: MetricsPanelInternalState): MetricsPanelInternalState {
-	const scanResult = state.viewData.scanResult;
+	const { scanResult, breakdown } = state.viewData;
 	return clearProgressData({
 		...state,
 		viewData: {
@@ -35,19 +33,8 @@ function beginSizeScan(state: MetricsPanelInternalState): MetricsPanelInternalSt
 			isScanning: true,
 			// Clear incomplete state while preserving the last completed result and breakdown.
 			scanResult: scanResult ? { ...scanResult, incomplete: false, incompleteReason: undefined } : undefined,
+			breakdown,
 		},
-	});
-}
-
-function applySizeScanUpdate(state: MetricsPanelInternalState, nextViewData: ViewData): MetricsPanelInternalState {
-	// The backend sends the new breakdown right after this update: until then the last one of the
-	// same project stays, so the rows do not disappear for a moment at the end of every scan.
-	const isSameProject = state.breakdown?.rootPath === nextViewData.scanResult?.rootPath;
-	return clearProgressData({
-		...state,
-		isReady: true,
-		viewData: nextViewData,
-		breakdown: isSameProject ? state.breakdown : null,
 	});
 }
 
@@ -56,7 +43,6 @@ function clearWorkspaceMetrics(state: MetricsPanelInternalState): MetricsPanelIn
 		...state,
 		isReady: true,
 		viewData: { hasRoot: false, isScanning: false, scanResult: undefined },
-		breakdown: null,
 		progressData: null,
 		isCalculatingLOC: false,
 		locResult: null,
@@ -73,7 +59,7 @@ function reducePanelMessage(
 		case 'progress':
 			return { ...state, progressData: message.data };
 		case 'update':
-			return applySizeScanUpdate(state, message.data);
+			return clearProgressData({ ...state, isReady: true, viewData: message.data });
 		case 'noRoot':
 			return clearWorkspaceMetrics(state);
 		case 'locScanStart':
@@ -82,8 +68,6 @@ function reducePanelMessage(
 			return { ...state, locResult: message.data, isCalculatingLOC: false };
 		case 'locScanCancelled':
 			return { ...state, isCalculatingLOC: false };
-		case 'deepScanResult':
-			return { ...state, breakdown: message.data };
 		case 'error':
 			// Any command can fail: scan state changes only through the scan's own messages.
 			return { ...state, error: message.data };

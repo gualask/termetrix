@@ -10,6 +10,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 - With several workspace folders open, the panel title and the status bar tooltip name the folder the metrics refer to
 - The extension now works in Restricted Mode
 - Each status bar item can be hidden individually from the status bar menu
+- The panel comes back after reloading the window or restarting VS Code
+- `Ctrl+F` / `Cmd+F` searches inside the panel
+- The incomplete scan warning opens the setting of the limit that was reached
+- The panel tab has an icon
 
 ### Changed
 - The size breakdown counts whole subfolders instead of only the files directly inside each one, so far less ends up under "others"
@@ -19,6 +23,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 - The last results stay visible and usable while a new scan runs, with its progress shown in the section header
 - The size breakdown shows shares as horizontal bars, in the same color as the LOC bars
 - The panel content no longer stretches across wide editors
+- Panel errors no longer show internal codes
 - Faster LOC scans, especially in projects with many `.gitignore` rules
 - LOC is recounted when the project root changes while the panel is open (`termetrix.panel.autoScanLoc`)
 - The status bar tooltip shows the date and time of the last scan
@@ -38,6 +43,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 - LOC follows git for `.gitignore` patterns with character classes (`[Oo]bj/`), `**/`, inner separators (`docs/build`) and escaped `\!`
 - On Windows, LOC included nested `node_modules`, `dist` and other default-excluded folders
 - In narrow panels, different folders could look the same because their names were cut
+- In narrow panels, the info tooltips were cut on the left
 - Screen readers did not announce folder sizes and file line counts in the panel
 - The panel ignored the VS Code setting that reduces motion
 - The status bar tooltip showed `$(warning)` and `$(info)` as text instead of icons

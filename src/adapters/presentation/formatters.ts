@@ -4,6 +4,13 @@
  * These formatters are used by both the extension and the webview UI.
  */
 
+import {
+	isScanLimit,
+	SCAN_LIMIT_OPTIONS,
+	type ScanIncompleteReason,
+	type ScanLimit,
+} from '../../modules/size/contracts/scan';
+
 /**
  * Format bytes to human-readable string.
  * @param bytes Number of bytes.
@@ -57,18 +64,17 @@ export function formatCount(value: number): string {
 	return countFormat.format(value);
 }
 
+const SCAN_LIMIT_LABELS: Record<ScanLimit, string> = {
+	time_limit: 'scan timed out',
+	dir_limit: 'folder limit reached',
+};
+
 /**
- * Maps a scan incomplete reason code to a user-friendly message.
+ * Explains why a scan is incomplete and, when a limit stopped it, which setting to raise.
  * @param reason - The incomplete reason code, or undefined.
  * @returns A human-readable description of why the scan was incomplete.
  */
-export function formatIncompleteReason(reason: string | undefined): string {
-	switch (reason) {
-		case 'time_limit':
-			return 'scan timed out — increase maxDurationSeconds in settings for a full scan';
-		case 'dir_limit':
-			return 'directory limit reached — increase maxDirectories in settings for a full scan';
-		default:
-			return 'scan did not complete';
-	}
+export function formatIncompleteReason(reason: ScanIncompleteReason | undefined): string {
+	if (!isScanLimit(reason)) return 'scan did not complete';
+	return `${SCAN_LIMIT_LABELS[reason]} — increase ${SCAN_LIMIT_OPTIONS[reason]} in settings for a full scan`;
 }

@@ -286,7 +286,7 @@ test('size formatters: scan counts carry their unit', () => {
 	);
 	assert.equal(formatScanSummaryValue({ directoriesScanned: 1, duration: 0 }, 'directoriesScanned'), '1 folder');
 	assert.equal(
-		formatLoadingLabel(true, { bytesScanned: 1024, directoriesScanned: 5321 }),
+		formatLoadingLabel({ bytesScanned: 1024, directoriesScanned: 5321 }),
 		'Scanning… 1.0 KB (5,321 folders)',
 	);
 });

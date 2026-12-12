@@ -7,11 +7,10 @@ import type { MessageToExtension, ProgressData } from '../../types';
 import type { MetricsPanelCommandHandler } from '../commands/metricsPanelCommands';
 import { dispatchMetricsPanelWebviewMessage } from '../commands/metricsPanelMessageRouter';
 import {
-	createBreakdownMessage,
 	createNoRootMessage,
 	createProgressMessage,
 	createScanStartMessage,
-	createUpdateMessage,
+	createSizeUpdateMessage,
 } from '../messages';
 import type { MetricsPanelSessionState } from '../state/metricsPanelSessionState';
 import type { MetricsPanelView } from '../view/metricsPanelView';
@@ -52,13 +51,15 @@ export class MetricsPanelController implements vscode.Disposable {
 		this.panelDisposables.clear();
 	}
 
+	/** Starts a new panel session: nothing from the previous one survives. */
 	attach(panel: {
 		readonly visible: boolean;
 		webview: Pick<vscode.Webview, 'onDidReceiveMessage'>;
 		onDidChangeViewState: vscode.Event<unknown>;
 		onDidDispose: vscode.Event<void>;
 	}): void {
-		this.panelDisposables.clear();
+		this.reset();
+		this.deps.sessionState.updatePreferredEditorColumnFrom(vscode.window.activeTextEditor);
 		this.deps.view.setRootLabel(this.deps.scanner.getCurrentRootLabel());
 
 		// After a root change LOC is recounted only once the panel is visible: switching editors
@@ -81,8 +82,10 @@ export class MetricsPanelController implements vscode.Disposable {
 			this.deps.locScanner.cancelCurrentScan();
 			this.deps.sessionState.clearInternals();
 			if (root) this.deps.sessionState.syncPanelRootPath(root);
+			// Built first, so that nothing delays it after the message that clears the previous project.
+			const sizeUpdate = createSizeUpdateMessage(this.deps.scanner);
 			this.deps.view.postMessage(createNoRootMessage());
-			this.publishSizeState();
+			this.deps.view.postMessage(sizeUpdate);
 			this.deps.view.setRootLabel(this.deps.scanner.getCurrentRootLabel());
 			isLocOutdated = Boolean(root);
 			recountOutdatedLoc();
@@ -125,17 +128,7 @@ export class MetricsPanelController implements vscode.Disposable {
 	}
 
 	private handleScanEnd(): void {
-		this.publishSizeState();
-	}
-
-	private publishSizeState(): void {
-		const root = this.deps.scanner.getCurrentRoot();
-		const scanResult = root ? this.deps.scanner.getCachedResult(root) : undefined;
-		this.deps.view.postMessage(
-			createUpdateMessage({ hasRoot: Boolean(root), scanResult, isScanning: this.deps.scanner.isScanInProgress() }),
-		);
-		const breakdown = root ? this.deps.scanner.getCachedBreakdown(root) : undefined;
-		if (breakdown) this.deps.view.postMessage(createBreakdownMessage(breakdown));
+		this.deps.view.postMessage(createSizeUpdateMessage(this.deps.scanner));
 	}
 
 	dispose(): void {

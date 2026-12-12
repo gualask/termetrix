@@ -52,7 +52,7 @@ export class ProjectSizeScanner {
 	}
 
 	private backgroundScan(rootPath?: string): void {
-		void this.scan(rootPath).catch((error) => logger.error(`Background scan error: ${String(error)}`));
+		void this.scan(rootPath).catch((error) => logger.error('Background scan error', error));
 	}
 
 	getCachedResult(rootPath: string): ScanResult | undefined {

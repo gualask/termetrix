@@ -118,10 +118,10 @@ test('panel integration: manual refresh publishes one authoritative update and c
 	assert.equal(h.getState().viewData.scanResult?.totalBytes, 42);
 	assert.deepEqual(
 		h.messages.filter((m) => m.type !== 'progress').map((m) => m.type),
-		['scanStart', 'update', 'deepScanResult'],
+		['scanStart', 'update'],
 	);
 	const previous = h.getState().viewData.scanResult;
-	const breakdown = h.getState().breakdown;
+	const breakdown = h.getState().viewData.breakdown;
 	delay = true;
 	const refresh = h.handlers.refresh({ command: 'refresh' });
 	await entered.promise;
@@ -131,8 +131,26 @@ test('panel integration: manual refresh publishes one authoritative update and c
 	await refresh;
 	assert.equal(h.getState().viewData.isScanning, false);
 	assert.deepEqual(h.getState().viewData.scanResult, previous);
-	assert.deepEqual(h.getState().breakdown, breakdown);
+	assert.deepEqual(h.getState().viewData.breakdown, breakdown);
 	assert.equal(h.messages.filter((m) => m.type === 'update').length, 2);
+});
+
+test('panel integration: total and breakdown on screen always come from the same scan', async (t) => {
+	let size = 42;
+	const h = panelHarness(fileFs({ stat: async () => ({ size }) }));
+	t.after(h.dispose);
+	await h.size.scan(ROOT);
+	size = 1000;
+	await h.size.scan(ROOT);
+
+	let state = initialMetricsPanelState;
+	const shown = h.messages.map((message) => {
+		state = metricsPanelReducer(state, { type: 'message', message });
+		const { scanResult, breakdown } = state.viewData;
+		return [scanResult?.totalBytes, breakdown?.parents.reduce((sum, parent) => sum + parent.bytes, 0)];
+	});
+	for (const [total, listed] of shown) assert.equal(total, listed);
+	assert.deepEqual(shown.at(-1), [1000, 1000]);
 });
 
 test('panel integration: background scans publish through the same path, and root changes clear previous metrics', async (t) => {
@@ -149,7 +167,7 @@ test('panel integration: background scans publish through the same path, and roo
 	assert.equal(h.getRootLabel(), 'b');
 	await h.size.scan(next);
 	assert.equal(h.getState().viewData.scanResult?.rootPath, next);
-	assert.equal(h.getState().breakdown?.rootPath, next);
+	assert.equal(h.getState().viewData.breakdown?.rootPath, next);
 });
 
 /** A filesystem whose size scan blocks on the first stat until released. */
@@ -174,7 +192,12 @@ test('panel integration: cancelling the first scan keeps the project root availa
 	await h.handlers.cancelScan({ command: 'cancelScan', target: 'size' });
 	release();
 	await refresh;
-	assert.deepEqual(h.getState().viewData, { hasRoot: true, isScanning: false, scanResult: undefined });
+	assert.deepEqual(h.getState().viewData, {
+		hasRoot: true,
+		isScanning: false,
+		scanResult: undefined,
+		breakdown: undefined,
+	});
 });
 
 test('panel integration: closing the panel lets the size scan finish for the status bar', async (t) => {

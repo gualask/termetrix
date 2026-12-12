@@ -1,5 +1,5 @@
 export interface LoggerPort {
-	error(message: string): void;
+	error(message: string, cause: unknown): void;
 	warn(message: string): void;
 	info(message: string): void;
 	debug(message: string): void;

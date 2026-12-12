@@ -41,7 +41,7 @@ All settings are optional. Configurable via `termetrix.*` in VS Code settings.
 - `termetrix.autoRefresh.minutes` — refresh interval in minutes, at least `1` (default: `10`)
 - `termetrix.scan.autoScanMode` — when to auto-scan: `startup+rootChange` | `rootChange` | `off` (default: `startup+rootChange`)
 - `termetrix.scan.maxDurationSeconds` — max scan duration before stopping with partial results (default: `10`)
-- `termetrix.scan.maxDirectories` — max directories to scan before stopping with partial results (default: `50000`)
+- `termetrix.scan.maxDirectories` — max folders to scan before stopping with partial results (default: `50000`)
 - `termetrix.panel.autoScanLoc` — auto-run LOC scan when the panel opens or the project root changes (default: `true`)
 - `termetrix.logging.verbose` — verbose logging to output channel (default: `false`)
 

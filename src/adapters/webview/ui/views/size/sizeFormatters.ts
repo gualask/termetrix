@@ -25,15 +25,9 @@ export function formatOthersName({ folders }: Pick<SizeBreakdownOthers, 'folders
 	return `others (${formatFolderCount(folders)})`;
 }
 
-export function formatLoadingLabel(
-	isScanning: boolean,
-	progressData: { bytesScanned: number; directoriesScanned: number } | null,
-): string {
-	if (isScanning) {
-		if (!progressData) return 'Scanning…';
-		return `Scanning… ${formatBytes(progressData.bytesScanned)} (${formatFolderCount(progressData.directoriesScanned)})`;
-	}
-	return 'Preparing…';
+export function formatLoadingLabel(progressData: { bytesScanned: number; directoriesScanned: number } | null): string {
+	if (!progressData) return 'Scanning…';
+	return `Scanning… ${formatBytes(progressData.bytesScanned)} (${formatFolderCount(progressData.directoriesScanned)})`;
 }
 
 export function formatScanSummaryValue(

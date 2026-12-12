@@ -20,158 +20,67 @@ function makeScanResult(params: { rootPath: string; endTime: number }) {
 	};
 }
 
-test('metricsPanelReducer: deepScanResult updates breakdown without affecting scan state', () => {
-	const scanA = makeScanResult({ rootPath: '/repo', endTime: 1000 });
-
-	let state = metricsPanelReducer(initialMetricsPanelState, {
+function panelWithResults() {
+	const scanResult = makeScanResult({ rootPath: '/repo', endTime: 1000 });
+	const breakdown = { rootPath: '/repo', parents: [] };
+	const state = metricsPanelReducer(initialMetricsPanelState, {
 		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanA } },
+		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult, breakdown } },
 	});
-	assert.equal(state.breakdown, null);
+	return { scanResult, breakdown, state };
+}
 
-	// Backend sends deepScanResult immediately after update.
-	state = metricsPanelReducer(state, {
+test('metricsPanelReducer: an update replaces total and breakdown together', () => {
+	const { state: previous } = panelWithResults();
+	const scanResult = makeScanResult({ rootPath: '/repo', endTime: 2000 });
+	const breakdown = { rootPath: '/repo', parents: [], hiddenParents: { count: 1, bytes: 123 } };
+
+	const state = metricsPanelReducer(previous, {
 		type: 'message',
-		message: { type: 'deepScanResult', data: { rootPath: scanA.rootPath, parents: [] } },
+		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult, breakdown } },
 	});
-	assert.ok(state.breakdown);
-	// Scan state is unaffected.
-	assert.equal(state.viewData.isScanning, false);
-	assert.equal(state.isCalculatingLOC, false);
+	assert.equal(state.viewData.scanResult, scanResult);
+	assert.equal(state.viewData.breakdown, breakdown);
 });
 
-test('metricsPanelReducer: a new scan keeps the last breakdown until its own arrives; another project clears it', () => {
-	const scanA = makeScanResult({ rootPath: '/repo', endTime: 1000 });
-	const scanB = makeScanResult({ rootPath: '/repo', endTime: 2000 });
-	const otherProject = makeScanResult({ rootPath: '/other', endTime: 3000 });
-	const breakdownA = { rootPath: '/repo', parents: [] };
-	const breakdownB = { rootPath: '/repo', parents: [] };
-
-	// First scan + breakdown.
-	let state = metricsPanelReducer(initialMetricsPanelState, {
+test('metricsPanelReducer: an update for a project not scanned yet removes the previous results', () => {
+	const state = metricsPanelReducer(panelWithResults().state, {
 		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanA } },
+		message: { type: 'update', data: { hasRoot: true, isScanning: false } },
 	});
-	state = metricsPanelReducer(state, { type: 'message', message: { type: 'deepScanResult', data: breakdownA } });
-
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanB } },
-	});
-	assert.equal(state.breakdown, breakdownA);
-
-	state = metricsPanelReducer(state, { type: 'message', message: { type: 'deepScanResult', data: breakdownB } });
-	assert.equal(state.breakdown, breakdownB);
-
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: otherProject } },
-	});
-	assert.equal(state.breakdown, null);
+	assert.equal(state.viewData.hasRoot, true);
+	assert.equal(state.viewData.scanResult, undefined);
+	assert.equal(state.viewData.breakdown, undefined);
 });
 
-test('metricsPanelReducer: cancel with no prior breakdown keeps breakdown null', () => {
-	const scanA = makeScanResult({ rootPath: '/repo', endTime: 1000 });
-
-	// Bootstrap: cached result shown (no breakdown yet).
-	let state = metricsPanelReducer(initialMetricsPanelState, {
-		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanA } },
-	});
-
-	// Scan starts (panel refresh in flight).
-	state = metricsPanelReducer(state, { type: 'message', message: { type: 'scanStart' } });
-	assert.equal(state.viewData.isScanning, true);
-
-	// Cancel: backend sends same scan key back (no new result).
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanA } },
-	});
-	assert.ok(state.viewData.scanResult); // workspace still shown
-	assert.equal(state.breakdown, null); // no breakdown (none was loaded before cancel)
-});
-
-test('metricsPanelReducer: cancel with existing breakdown keeps chart visible', () => {
-	const scanA = makeScanResult({ rootPath: '/repo', endTime: 1000 });
-
-	// Bootstrap + breakdown already loaded.
-	let state = metricsPanelReducer(initialMetricsPanelState, {
-		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanA } },
-	});
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'deepScanResult', data: { rootPath: scanA.rootPath, parents: [] } },
-	});
-	assert.ok(state.breakdown);
-
-	// Refresh starts.
-	state = metricsPanelReducer(state, { type: 'message', message: { type: 'scanStart' } });
-
-	// Cancel: same scan key restored.
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanA } },
-	});
-	assert.ok(state.breakdown); // chart stays visible
-});
-
-test('metricsPanelReducer: scanStart keeps existing breakdown visible', () => {
-	const scanA = makeScanResult({ rootPath: '/repo', endTime: 1000 });
-
-	let state = metricsPanelReducer(initialMetricsPanelState, {
-		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanA } },
-	});
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'deepScanResult', data: { rootPath: scanA.rootPath, parents: [] } },
-	});
-	assert.ok(state.breakdown);
-
-	// Simulate an incomplete flag before starting a new scan.
-	state = metricsPanelReducer(state, {
+test('metricsPanelReducer: scanStart keeps the last results visible without their incomplete warning', () => {
+	const { scanResult, breakdown, state: previous } = panelWithResults();
+	let state = metricsPanelReducer(previous, {
 		type: 'message',
 		message: {
 			type: 'update',
 			data: {
 				hasRoot: true,
 				isScanning: false,
-				scanResult: { ...scanA, incomplete: true, incompleteReason: 'time_limit' },
+				scanResult: { ...scanResult, incomplete: true, incompleteReason: 'time_limit' },
+				breakdown,
 			},
 		},
 	});
 
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'scanStart' },
-	});
-
+	state = metricsPanelReducer(state, { type: 'message', message: { type: 'scanStart' } });
 	assert.equal(state.viewData.isScanning, true);
+	assert.equal(state.viewData.scanResult?.totalBytes, scanResult.totalBytes);
 	assert.equal(state.viewData.scanResult?.incomplete, false);
 	assert.equal(state.viewData.scanResult?.incompleteReason, undefined);
-	assert.ok(state.breakdown);
+	assert.equal(state.viewData.breakdown, breakdown);
 });
 
-test('metricsPanelReducer: noRoot clears breakdown', () => {
-	const scanA = makeScanResult({ rootPath: '/repo', endTime: 1000 });
-	let state = metricsPanelReducer(initialMetricsPanelState, {
-		type: 'message',
-		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanA } },
-	});
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'deepScanResult', data: { rootPath: scanA.rootPath, parents: [] } },
-	});
-	assert.ok(state.breakdown);
-
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'noRoot' },
-	});
-	assert.equal(state.breakdown, null);
-	assert.equal(state.isCalculatingLOC, false);
+test('metricsPanelReducer: noRoot clears the size results', () => {
+	const state = metricsPanelReducer(panelWithResults().state, { type: 'message', message: { type: 'noRoot' } });
+	assert.equal(state.viewData.hasRoot, false);
+	assert.equal(state.viewData.scanResult, undefined);
+	assert.equal(state.viewData.breakdown, undefined);
 });
 
 test('metricsPanelReducer: noRoot clears locResult', () => {
@@ -240,8 +149,8 @@ test('metricsPanelReducer: an error from another command leaves a running LOC sc
 	let state = metricsPanelReducer(initialMetricsPanelState, { type: 'message', message: { type: 'locScanStart' } });
 	state = metricsPanelReducer(state, {
 		type: 'message',
-		message: { type: 'error', data: { message: 'Could not open file', code: 'panel.openFile' } },
+		message: { type: 'error', data: { message: 'Could not open file' } },
 	});
 	assert.equal(state.isCalculatingLOC, true);
-	assert.equal(state.error?.code, 'panel.openFile');
+	assert.equal(state.error?.message, 'Could not open file');
 });

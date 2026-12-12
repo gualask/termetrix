@@ -4,7 +4,8 @@ function unsupported(api: string): never {
 	throw new Error(`VS Code API is unavailable in unit tests: ${api}`);
 }
 
-/** Event/disposal primitives for adapter wiring tests. Other editor APIs fail explicitly. */
+// What adapter wiring tests need from the editor. Every other API fails explicitly.
+
 export class Disposable {
 	constructor(private readonly cleanup: () => void) {}
 	dispose(): void {
@@ -48,6 +49,25 @@ export class MarkdownString {
 	}
 }
 
+export class ThemeIcon {
+	constructor(readonly id: string) {}
+}
+
+export class TabInputWebview {
+	constructor(readonly viewType: string) {}
+}
+
+export const ViewColumn = { Beside: -2, One: 1 };
+
+export const Uri = {
+	joinPath: (base: { fsPath: string }, ...segments: string[]) => ({ fsPath: path.join(base.fsPath, ...segments) }),
+};
+
+export const commands = {
+	/** Tests that expect a command replace this. */
+	executeCommand: (_command: string, ..._args: unknown[]): Promise<unknown> => unsupported('commands.executeCommand'),
+};
+
 type FolderLike = { name: string; uri: { fsPath: string } };
 type EditorLike = { document: { uri: { fsPath: string } } };
 
@@ -56,6 +76,11 @@ export const window = {
 	/** Editor state is plain data: tests set it directly. */
 	activeTextEditor: undefined as EditorLike | undefined,
 	createOutputChannel: () => unsupported('window.createOutputChannel'),
+	createWebviewPanel: (..._args: unknown[]): unknown => unsupported('window.createWebviewPanel'),
+	tabGroups: {
+		all: [] as { tabs: { input: unknown }[] }[],
+		close: async (_tabs: readonly unknown[]): Promise<boolean> => unsupported('window.tabGroups.close'),
+	},
 	onDidChangeActiveTextEditor: new EventEmitter<undefined>().event,
 };
 

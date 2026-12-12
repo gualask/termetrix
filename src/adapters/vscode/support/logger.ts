@@ -9,7 +9,7 @@ import { OUTPUT_CHANNEL_NAME } from './constants';
  * Lives in the VS Code adapter (host-side only).
  *
  * Usage:
- *   logger.error('Something went wrong');         // Always logged
+ *   logger.error('Scan failed', error);           // Always logged
  *   logger.warn('Performance degraded');          // Always logged
  *   logger.info('Scan completed in 520ms');       // Only if verbose enabled
  *   logger.debug('Cache hit for /src');           // Only if verbose enabled
@@ -61,11 +61,12 @@ class Logger {
 
 	/**
 	 * Logs an error message (always logged, regardless of verbose setting).
-	 * @param message - Error message.
+	 * @param message - What failed.
+	 * @param cause - The caught value, of any type.
 	 * @returns void
 	 */
-	error(message: string): void {
-		this.log('ERROR', message);
+	error(message: string, cause: unknown): void {
+		this.log('ERROR', `${message}: ${cause instanceof Error ? cause.message : String(cause)}`);
 		// Optionally show error to user
 		// vscode.window.showErrorMessage(`Termetrix: ${message}`);
 	}

@@ -39,11 +39,11 @@ export function App() {
 
 				<SizeView
 					viewData={size.viewData}
-					breakdown={size.breakdown}
 					progressData={size.progressData}
 					isCollapsed={size.isCollapsed}
 					onRefreshOrCancelScan={size.actions.refreshOrCancelScan}
 					onRevealInExplorer={size.actions.revealInExplorer}
+					onOpenScanLimitSetting={size.actions.openScanLimitSetting}
 					onToggleCollapse={size.actions.toggleCollapse}
 				/>
 			</div>

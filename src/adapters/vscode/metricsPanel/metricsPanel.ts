@@ -1,4 +1,4 @@
-import * as vscode from 'vscode';
+import type * as vscode from 'vscode';
 import type { LOCScanner } from '../../../modules/loc/api';
 import type { ProjectSizeScanner } from '../sizeScan/projectSizeScanner';
 import { configManager } from '../support/configManager';
@@ -54,31 +54,24 @@ export class MetricsPanel implements vscode.Disposable {
 		};
 	}
 
-	/**
-	 * Returns true when the webview panel is currently open.
-	 * @returns True when open.
-	 */
-	isOpen(): boolean {
-		return this.view.isOpen();
+	/** Focuses the panel, opening it first when there is none. */
+	show(): void {
+		if (this.view.isOpen()) this.view.reveal();
+		else this.controller.attach(this.view.open());
 	}
 
 	/**
-	 * Shows the panel if it is not open; otherwise focuses it.
-	 * @returns void
+	 * Takes over a panel that VS Code brings back after a window reload.
+	 * @param panel - Restored panel, still without content.
 	 */
-	show(): void {
-		// Capture the current user editor column before focusing/creating the webview.
-		this.sessionState.updatePreferredEditorColumnFrom(vscode.window.activeTextEditor);
-
+	restore(panel: vscode.WebviewPanel): void {
 		if (this.view.isOpen()) {
-			// If already open, just focus (panel session state lives in the webview already).
+			// The user opened another panel while VS Code was still restoring this one.
+			panel.dispose();
 			this.view.reveal();
-			return;
+		} else {
+			this.controller.attach(this.view.adopt(panel));
 		}
-
-		this.controller.reset();
-		const panel = this.view.ensureOpen();
-		this.controller.attach(panel);
 	}
 
 	/**

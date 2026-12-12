@@ -8,7 +8,7 @@ import { MetricsStatusBarItem } from './adapters/vscode/statusBar/sizeScan/metri
 import { ScanRefreshStatusBarItem } from './adapters/vscode/statusBar/sizeScan/scanRefreshItem';
 import { TerminalStatusBarItem } from './adapters/vscode/statusBar/terminalItem';
 import { configManager, shouldAutoScanOnStartup } from './adapters/vscode/support/configManager';
-import { COMMAND_IDS } from './adapters/vscode/support/constants';
+import { COMMAND_IDS, METRICS_PANEL_VIEW_TYPE } from './adapters/vscode/support/constants';
 import { logger } from './adapters/vscode/support/logger';
 import { LOCScanner } from './modules/loc/api';
 import { SizeScanner } from './modules/size/api';
@@ -64,7 +64,7 @@ function registerCommands(params: {
 		try {
 			await scanner.scan();
 		} catch (err) {
-			logger.error(`Refresh scan error: ${err instanceof Error ? err.message : String(err)}`);
+			logger.error('Refresh scan error', err);
 		}
 	});
 
@@ -107,9 +107,7 @@ function runInitialScan(params: { scanner: ProjectSizeScanner }): void {
 		return;
 	}
 
-	void scanner
-		.scan()
-		.catch((err) => logger.error(`Initial scan error: ${err instanceof Error ? err.message : String(err)}`));
+	void scanner.scan().catch((err) => logger.error('Initial scan error', err));
 }
 
 /**
@@ -126,6 +124,9 @@ export function activate(context: vscode.ExtensionContext) {
 		createExtensionServices(context);
 	const commands = registerCommands({ scanner, metricsPanel, terminalItem });
 	const editorTracking = registerEditorTracking({ scanner });
+	const panelRestore = vscode.window.registerWebviewPanelSerializer(METRICS_PANEL_VIEW_TYPE, {
+		deserializeWebviewPanel: async (panel) => metricsPanel.restore(panel),
+	});
 
 	// Apply status bar visibility settings and keep them in sync at runtime.
 	const applyStatusBarConfig = () => {
@@ -144,6 +145,7 @@ export function activate(context: vscode.ExtensionContext) {
 		metricsPanel,
 		...commands,
 		editorTracking,
+		panelRestore,
 		statusBarConfigSubscription,
 		// Dispose scanner and logger on deactivation
 		{ dispose: () => scanner.dispose() },

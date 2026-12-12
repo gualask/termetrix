@@ -9,7 +9,20 @@ interface ScanMetadata {
 	directoriesScanned: number;
 }
 
-export type ScanIncompleteReason = 'cancelled' | 'time_limit' | 'dir_limit';
+/** The limits that can stop a scan, each with the scan option that raises it. */
+export const SCAN_LIMIT_OPTIONS = {
+	time_limit: 'maxDurationSeconds',
+	dir_limit: 'maxDirectories',
+} as const;
+
+export type ScanLimit = keyof typeof SCAN_LIMIT_OPTIONS;
+
+export type ScanIncompleteReason = 'cancelled' | ScanLimit;
+
+/** False for a cancelled scan: no option would have let it finish. */
+export function isScanLimit(reason: ScanIncompleteReason | undefined): reason is ScanLimit {
+	return reason !== undefined && reason in SCAN_LIMIT_OPTIONS;
+}
 
 export interface ScanResult {
 	/** Root path that was scanned */

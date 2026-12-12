@@ -96,7 +96,7 @@ export class SizeScanner {
 			try {
 				send(observer);
 			} catch (error) {
-				this.logger.error(`Scan observer error: ${String(error)}`);
+				this.logger.error('Scan observer error', error);
 			}
 		}
 	}

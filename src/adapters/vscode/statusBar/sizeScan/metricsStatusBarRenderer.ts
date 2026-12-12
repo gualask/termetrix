@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
 import { formatCount, formatIncompleteReason } from '../../../presentation/formatters';
-import { SCANNING_PROJECT_LABEL } from '../../support/constants';
+import { METRICS_ICON_ID, SCANNING_PROJECT_LABEL } from '../../support/constants';
 import type { ProgressData, ScanResult } from '../../types';
+
+const METRICS_ICON = `$(${METRICS_ICON_ID})`;
 
 export type MetricsStatusBarRenderInput = {
 	rootPath: string | undefined;
@@ -32,7 +34,7 @@ export class MetricsStatusBarRenderer {
 		const { rootPath, rootLabel, scanResult, isScanning, progress } = input;
 
 		if (!rootPath) {
-			return { text: '$(database) —', tooltip: 'No project root detected' };
+			return { text: `${METRICS_ICON} —`, tooltip: 'No project root detected' };
 		}
 
 		if (isScanning) return this.renderWithProgress(progress);
@@ -59,7 +61,7 @@ export class MetricsStatusBarRenderer {
 		tooltip.appendMarkdown(`**Last scan**: ${formatDateTime(scanResult.metadata.endTime)}\n\n`);
 
 		// Scan details
-		tooltip.appendMarkdown(`**Directories**: ${formatCount(scanResult.metadata.directoriesScanned)}\n\n`);
+		tooltip.appendMarkdown(`**Folders scanned**: ${formatCount(scanResult.metadata.directoriesScanned)}\n\n`);
 		tooltip.appendMarkdown(`**Duration**: ${(scanResult.metadata.duration / 1000).toFixed(1)}s\n\n`);
 
 		// Warning for incomplete scans
@@ -82,7 +84,7 @@ export class MetricsStatusBarRenderer {
 	private renderWithProgress(progress: ProgressData | undefined): MetricsStatusBarRenderOutput {
 		const bytesText = progress && progress.bytesScanned > 0 ? this.formatBytes(progress.bytesScanned) : '...';
 		return {
-			text: `$(database) ${bytesText}`,
+			text: `${METRICS_ICON} ${bytesText}`,
 			tooltip: SCANNING_PROJECT_LABEL,
 		};
 	}
@@ -90,12 +92,12 @@ export class MetricsStatusBarRenderer {
 	private renderIdle(scanResult: ScanResult | undefined, rootLabel: string | undefined): MetricsStatusBarRenderOutput {
 		if (!scanResult) {
 			return {
-				text: '$(database) —',
+				text: `${METRICS_ICON} —`,
 				tooltip: 'No scan yet (click to open Metrics Panel)',
 			};
 		}
 
-		let text = `$(database) ${this.formatBytes(scanResult.totalBytes)}`;
+		let text = `${METRICS_ICON} ${this.formatBytes(scanResult.totalBytes)}`;
 		if (scanResult.incomplete) text += ' $(warning)';
 
 		return {

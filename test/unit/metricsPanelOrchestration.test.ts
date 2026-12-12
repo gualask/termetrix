@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as vscode from 'vscode';
 import { startLocScanForPanel } from '../../src/adapters/vscode/metricsPanel/commands/handlers/loc';
+import { createSettingsHandlers } from '../../src/adapters/vscode/metricsPanel/commands/handlers/settings';
 import { startSizeScanForPanel } from '../../src/adapters/vscode/metricsPanel/commands/handlers/size';
 import type { MetricsPanelCommandDeps } from '../../src/adapters/vscode/metricsPanel/commands/types';
 import { MetricsPanelSessionState } from '../../src/adapters/vscode/metricsPanel/state/metricsPanelSessionState';
@@ -19,6 +21,7 @@ const result: LOCResult = {
 
 function harness(
 	options: {
+		cachedResult?: ScanResult;
 		sizeScan?: (root: string) => Promise<ScanResult | undefined>;
 		locScan?: (root: string) => Promise<LOCResult | undefined>;
 	} = {},
@@ -32,7 +35,7 @@ function harness(
 	const deps: MetricsPanelCommandDeps = {
 		scanner: {
 			getCurrentRoot: () => root,
-			getCachedResult: () => undefined,
+			getCachedResult: () => options.cachedResult,
 			getCachedBreakdown: () => undefined,
 			isScanInProgress: () => false,
 			scan: async (path) => {
@@ -159,3 +162,28 @@ test('panel requests: a failed LOC scan reports the error and ends the calculati
 		['locScanStart', 'error', 'locScanCancelled'],
 	);
 });
+
+for (const [incompleteReason, expected] of [
+	['time_limit', ['workbench.action.openSettings', '@id:termetrix.scan.maxDurationSeconds']],
+	['dir_limit', ['workbench.action.openSettings', '@id:termetrix.scan.maxDirectories']],
+	['cancelled', undefined],
+] as const) {
+	test(`panel settings: an incomplete scan (${incompleteReason}) opens only the limit that stopped it`, async (t) => {
+		let executed: unknown[] | undefined;
+		t.mock.method(vscode.commands, 'executeCommand', async (...args: unknown[]) => {
+			executed = args;
+		});
+		const h = harness({
+			cachedResult: {
+				rootPath: ROOT_A,
+				totalBytes: 1,
+				metadata: { startTime: 0, endTime: 1, duration: 1, directoriesScanned: 1 },
+				incomplete: true,
+				incompleteReason,
+				skippedCount: 0,
+			},
+		});
+		await createSettingsHandlers(h.deps).openScanLimitSetting({ command: 'openScanLimitSetting' });
+		assert.deepEqual(executed, expected);
+	});
+}
