@@ -1,6 +1,6 @@
 /**
  * esbuild configuration for Termetrix
- * - Extension: Node.js CommonJS bundle
+ * - Extension: Node.js ESM bundle
  * - Webview: Browser IIFE bundle with Preact JSX
  */
 import esbuild from 'esbuild';
@@ -14,7 +14,7 @@ async function buildExtension() {
 		bundle: true,
 		outfile: 'out/extension.js',
 		platform: 'node',
-		format: 'cjs',
+		format: 'esm',
 		target: 'node24',
 		external: ['vscode'],
 		sourcemap: !production,

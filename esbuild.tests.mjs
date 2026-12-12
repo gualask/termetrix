@@ -28,7 +28,7 @@ async function run() {
 		entryPoints,
 		bundle: true,
 		platform: 'node',
-		format: 'cjs',
+		format: 'esm',
 		target: 'node24',
 		outdir: 'out-test/tests',
 		entryNames: '[name]',

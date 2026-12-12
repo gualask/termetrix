@@ -4,7 +4,7 @@
   "description": "VS Code project metrics in the status bar: project size, size breakdown, LOC by language, selection line count, and terminal shortcut",
   "version": "1.1.1",
   "packageManager": "pnpm@12.29.0",
-  "type": "commonjs",
+  "type": "module",
   "publisher": "gualask",
   "author": {
     "name": "Gualask"
