@@ -5,6 +5,7 @@ const SPACE = 32;
 const TAB = 9;
 const CR = 13;
 const BACKSLASH = 92;
+const BACKTICK = 96;
 
 /**
  * Count non-empty lines in file content.
@@ -67,6 +68,7 @@ export function countCodeLines(content: string, def: CommentDef): number {
 	const mOpener = def.multi?.opener ?? [];
 	const mCloser = def.multi?.closer ?? [];
 	const nestable = def.multi?.nestable ?? false;
+	const mOpener0 = mOpener[0] ?? -1;
 	const mOpenerLen = mOpener.length;
 	const mCloserLen = mCloser.length;
 
@@ -98,8 +100,10 @@ export function countCodeLines(content: string, def: CommentDef): number {
 
 		// ── Line boundary ────────────────────────────────────────────────────────
 		// A NEWLINE always ends an IN_SINGLE comment and commits the current line.
+		// It also ends '…' and "…" strings: an unpaired quote (JSX text, Rust lifetimes) would
+		// otherwise hide comments in the rest of the file. Only `…` strings span lines.
 		if (c === NEWLINE) {
-			if (state === STATE_IN_SINGLE) state = STATE_CODE;
+			if (state === STATE_IN_SINGLE || (state === STATE_IN_STRING && stringQuote !== BACKTICK)) state = STATE_CODE;
 			if (lineHasCode) count++;
 			lineHasCode = false;
 			i++;
@@ -108,7 +112,13 @@ export function countCodeLines(content: string, def: CommentDef): number {
 
 		// ── STATE_CODE: normal code, watching for comment/string openers ─────────
 		if (state === STATE_CODE) {
-			if (c === s0c0 && (s0c1 === -1 || (i + 1 < len && content.charCodeAt(i + 1) === s0c1))) {
+			if (c === mOpener0 && matchesAt(mOpener, i)) {
+				// Block comment opener (e.g. '/*' or '<!--'). Checked first because it can extend the
+				// single-line opener (Lua '--[[' vs '--', Julia '#=' vs '#').
+				state = STATE_IN_MULTI;
+				depth = nestable ? 1 : 0; // depth > 0 only needed for nestable languages
+				i += mOpenerLen;
+			} else if (c === s0c0 && (s0c1 === -1 || (i + 1 < len && content.charCodeAt(i + 1) === s0c1))) {
 				// Single-line comment opener 0 (e.g. '//' or '#')
 				state = STATE_IN_SINGLE;
 				i += s0c1 === -1 ? 1 : 2;
@@ -116,11 +126,6 @@ export function countCodeLines(content: string, def: CommentDef): number {
 				// Single-line comment opener 1 (PHP has both '#' and '//')
 				state = STATE_IN_SINGLE;
 				i += s1c1 === -1 ? 1 : 2;
-			} else if (mOpenerLen > 0 && c === mOpener[0] && matchesAt(mOpener, i)) {
-				// Block comment opener (e.g. '/*' or '<!--')
-				state = STATE_IN_MULTI;
-				depth = nestable ? 1 : 0; // depth > 0 only needed for nestable languages
-				i += mOpenerLen;
 			} else if (trackStrings && (c === 34 || c === 39 || c === 96)) {
 				// String literal opener (", ', `) — track to avoid false comment positives
 				stringQuote = c;
@@ -138,7 +143,7 @@ export function countCodeLines(content: string, def: CommentDef): number {
 
 			// ── STATE_IN_MULTI: skip until closer; track depth if nestable ───────────
 		} else if (state === STATE_IN_MULTI) {
-			if (nestable && c === mOpener[0] && matchesAt(mOpener, i)) {
+			if (nestable && c === mOpener0 && matchesAt(mOpener, i)) {
 				depth++;
 				i += mOpenerLen;
 			} else if (c === mCloser[0] && matchesAt(mCloser, i)) {

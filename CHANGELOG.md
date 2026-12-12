@@ -5,10 +5,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 
 ## [Unreleased]
 
+### Added
+- LOC counting for Astro, Clojure, Dart, Elixir, F#, GraphQL, Groovy, Haskell, Julia, Lua, Objective-C, PowerShell, Protocol Buffers, R, Solidity, Terraform, Visual Basic and Zig, plus the `.mts`, `.cts`, `.kts`, `.cxx`, `.hh`, `.hxx` and `.zsh` extensions
+
 ### Changed
+- Faster LOC scans, especially in projects with many `.gitignore` rules
 - Reduced size-breakdown processing by preparing details only for folders selected for display
 - Raised the minimum supported version to VS Code 1.125, which runs extensions on Node.js 24
 - The extension now ships as an ES module
+
+### Fixed
+- LOC follows git for `.gitignore` patterns with character classes (`[Oo]bj/`), `**/`, inner separators (`docs/build`) and escaped `\!`
+- On Windows, LOC included nested `node_modules`, `dist` and other default-excluded folders
+- An unpaired quote, as in JSX text or Rust lifetimes, altered comment detection in the rest of the file
 
 ## [1.1.1] - 2026-07-17
 

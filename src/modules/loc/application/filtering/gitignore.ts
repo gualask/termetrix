@@ -15,8 +15,8 @@ export interface GitIgnoreRule {
 const BACKSLASH_REGEX = /\\/g;
 const TRAILING_WHITESPACE_REGEX = /\s+$/;
 const LINE_SPLIT_REGEX = /\r?\n/;
-const REGEX_SPECIAL_CHARS = /[.*+?^${}()|[\]\\]/;
-const REGEX_SPECIAL_CHARS_GLOBAL = /[.*+?^${}()|[\]\\]/g;
+const REGEX_SPECIAL_CHARS = /[.*+?^${}()|[\]\\]/g;
+const BRACKET_SPECIAL_CHARS = /[\\[\]^]/;
 
 /**
  * Normalizes a path to POSIX separators for gitignore matching.
@@ -28,62 +28,82 @@ function toPosixPath(value: string): string {
 }
 
 /**
- * Advances the index over a run of consecutive `*` characters.
+ * Translates a bracket expression (`[abc]`, `[a-z]`, `[!a]`) starting at `start`.
  * @param pattern - Glob pattern.
- * @param startIndex - Index of the first `*` in the run.
- * @returns Index of the last `*` in the run.
+ * @param start - Index of the opening `[`.
+ * @returns Regex fragment and index of the closing `]`, or undefined when the bracket is never closed.
  */
-function consumeDoubleStar(pattern: string, startIndex: number): number {
-	let i = startIndex;
-	while (pattern[i + 1] === '*') i++;
-	return i;
+function bracketToRegex(pattern: string, start: number): { regex: string; end: number } | undefined {
+	let i = start + 1;
+	const negated = pattern[i] === '!' || pattern[i] === '^';
+	if (negated) i++;
+
+	let members = '';
+	for (let first = true; i < pattern.length; i++, first = false) {
+		let c = pattern[i];
+		// A `]` in first position is a member, not the closing bracket.
+		if (c === ']' && !first) {
+			// Wildcards never match a path separator, not even through a negated class.
+			return { regex: `(?!/)[${negated ? '^' : ''}${members}]`, end: i };
+		}
+		const escaped = c === '\\' && i + 1 < pattern.length;
+		if (escaped) c = pattern[++i];
+		members += BRACKET_SPECIAL_CHARS.test(c) || (escaped && c === '-') ? `\\${c}` : c;
+	}
+	return undefined;
+}
+
+/**
+ * Translates a run of `*` starting at `start`.
+ * `**` crosses directories only when it fills a whole path segment; any other run behaves like `*`.
+ * @param pattern - Glob pattern.
+ * @param start - Index of the first `*` in the run.
+ * @returns Regex fragment and index of the last consumed character.
+ */
+function starsToRegex(pattern: string, start: number): { regex: string; end: number } {
+	let next = start + 1;
+	while (pattern[next] === '*') next++;
+
+	const opensSegment = start === 0 || pattern[start - 1] === '/';
+	if (next - start < 2 || !opensSegment) return { regex: '[^/]*', end: next - 1 };
+
+	if (next === pattern.length) return { regex: '.+', end: next - 1 };
+	// Consume the separator too: `a/**/b` also matches `a/b`.
+	if (pattern[next] === '/') return { regex: '(?:.*/)?', end: next };
+	return { regex: '[^/]*', end: next - 1 };
 }
 
 /**
  * Converts a gitignore-style glob pattern into a regex fragment.
  *
  * Supported tokens:
- * - `*` matches within a single path segment (no `/`)
- * - `**` matches across path segments
- * - `?` matches a single character within a segment
- * - `\\` escapes the next character
+ * - `*` and `?` match within a single path segment (no `/`)
+ * - `**` as a whole segment matches across path segments
+ * - `[...]` matches one character of a class
+ * - `\` escapes the next character
  * @param pattern - Gitignore-style glob pattern.
  * @returns Regex fragment (without anchors) implementing the glob semantics.
  */
 function globToRegex(pattern: string): string {
 	let out = '';
 	for (let i = 0; i < pattern.length; i++) {
-		const c = pattern[i];
+		let c = pattern[i];
 
-		// 1) Escape sequences: `\X` means "treat X literally" (even if it would be a glob token).
-		if (c === '\\' && i + 1 < pattern.length) {
-			const next = pattern[++i];
-			out += next.replace(REGEX_SPECIAL_CHARS_GLOBAL, '\\$&');
-			continue;
-		}
-
-		// 2) Single-char wildcard within a segment.
 		if (c === '?') {
 			out += '[^/]';
 			continue;
 		}
 
-		// 3) Literal character (escape only if it would be special in regex).
-		if (c !== '*') {
-			out += REGEX_SPECIAL_CHARS.test(c) ? `\\${c}` : c;
+		const token = c === '*' ? starsToRegex(pattern, i) : c === '[' ? bracketToRegex(pattern, i) : undefined;
+		if (token) {
+			out += token.regex;
+			i = token.end;
 			continue;
 		}
 
-		// 4) `*` / `**` wildcards. Single `*` stays within one path segment; `**` can cross segments.
-		if (pattern[i + 1] !== '*') {
-			// Single star: match within a path segment.
-			out += '[^/]*';
-			continue;
-		}
-
-		// Collapse any run of `**...*` into a single `.*`.
-		i = consumeDoubleStar(pattern, i);
-		out += '.*';
+		// Literal character; `\X` means "treat X literally" even if it would be a glob token.
+		if (c === '\\' && i + 1 < pattern.length) c = pattern[++i];
+		out += c.replace(REGEX_SPECIAL_CHARS, '\\$&');
 	}
 	return out;
 }
@@ -106,10 +126,8 @@ function parseGitIgnoreLine(rawLine: string): ParsedGitIgnoreLine | null {
 	let line = rawLine.replace(TRAILING_WHITESPACE_REGEX, '');
 	if (!line) return null;
 
-	// Comments (unless escaped).
+	// A leading `\#` or `\!` is a literal: the escape is resolved by the glob translation.
 	if (line.startsWith('#')) return null;
-	if (line.startsWith('\\#')) line = line.slice(1);
-	if (line.startsWith('\\!')) line = line.slice(1);
 
 	let negated = false;
 	if (line.startsWith('!')) {
@@ -124,8 +142,9 @@ function parseGitIgnoreLine(rawLine: string): ParsedGitIgnoreLine | null {
 		line = line.slice(0, -1);
 	}
 
-	const anchored = line.startsWith('/');
-	if (anchored) line = line.slice(1);
+	// A separator at the start or in the middle ties the pattern to the directory owning the file.
+	const anchored = line.includes('/');
+	if (line.startsWith('/')) line = line.slice(1);
 	if (!line) return null;
 
 	return { negated, anchored, directoryOnly, pattern: line };
@@ -140,34 +159,24 @@ function parseGitIgnoreLine(rawLine: string): ParsedGitIgnoreLine | null {
  * @param parsed - Parsed gitignore line (excluding negation).
  * @param dirPrefix - POSIX-relative path of the directory owning this rule (omit for root).
  * @returns Compiled RegExp.
+ * @throws {SyntaxError} When the pattern holds an invalid range such as `[z-a]`.
  */
 function compileRuleRegexes(
 	parsed: Omit<ParsedGitIgnoreLine, 'negated'>,
 	dirPrefix?: string,
 ): Pick<GitIgnoreRule, 'regex' | 'fileRegex'> {
-	const patternRegex = globToRegex(parsed.pattern);
-
-	let core: string;
-	if (dirPrefix) {
-		// Escape regex special chars in the prefix (e.g. dots in ".github").
-		const escapedPrefix = dirPrefix.replace(REGEX_SPECIAL_CHARS_GLOBAL, '\\$&');
-		if (parsed.anchored) {
-			// /build in foo/.gitignore → matches foo/build only (top-level of that dir).
-			core = `^${escapedPrefix}/${patternRegex}`;
-		} else {
-			// build in foo/.gitignore → matches foo/build and foo/any/depth/build.
-			core = `^${escapedPrefix}/(|.*/)${patternRegex}`;
-		}
-	} else {
-		// Root rules: non-anchored patterns can match at any depth.
-		core = (parsed.anchored ? '^' : '(^|.*/)') + patternRegex;
-	}
+	// HOT PATH: these run for every entry against every rule. A root rule that applies at any depth
+	// looks for a segment boundary, and everything else is tied to the start: an unanchored `.*`
+	// would be retried from each position of the path.
+	const prefix = dirPrefix ? `^${dirPrefix.replace(REGEX_SPECIAL_CHARS, '\\$&')}/` : '';
+	const anyDepth = dirPrefix ? `${prefix}(?:.*/)?` : '(?:^|/)';
+	const core = (parsed.anchored ? prefix || '^' : anyDepth) + globToRegex(parsed.pattern);
 
 	if (!parsed.directoryOnly) return { regex: new RegExp(`${core}$`) };
 
 	return {
 		// Directory paths: match the directory itself or any descendant.
-		regex: new RegExp(`${core}(/.*)?$`),
+		regex: new RegExp(`${core}(?:/.*)?$`),
 		// File paths: only descendants (a file named like the pattern is not ignored).
 		fileRegex: new RegExp(`${core}/.*$`),
 	};
@@ -184,7 +193,11 @@ function parseGitIgnoreContent(content: string, dirPrefix?: string): GitIgnoreRu
 	for (const rawLine of content.split(LINE_SPLIT_REGEX)) {
 		const parsed = parseGitIgnoreLine(rawLine);
 		if (!parsed) continue;
-		rules.push({ negated: parsed.negated, ...compileRuleRegexes(parsed, dirPrefix) });
+		try {
+			rules.push({ negated: parsed.negated, ...compileRuleRegexes(parsed, dirPrefix) });
+		} catch {
+			// An invalid pattern matches nothing; it must not discard the other rules of the file.
+		}
 	}
 	return rules;
 }

@@ -208,3 +208,43 @@ test('countCodeLines HASH_AND_C: code + // inline → 1', () => {
 test('countCodeLines HASH_AND_C: block comment → 0', () => {
 	assert.equal(countCodeLines('/* block */', HASH_AND_C), 0);
 });
+
+// ── Unpaired quotes ───────────────────────────────────────────────────────────
+
+test('countCodeLines: an unpaired quote does not hide comments on the following lines', () => {
+	const jsx = ["<p>Don't panic</p>", '// comment', 'const a = 1;'].join('\n');
+	assert.equal(countCodeLines(jsx, LANGUAGE_MAP['.tsx'].comments!), 2);
+	const rust = ["const S: &'static str = X;", '/* block', 'still */', 'let a = 1;'].join('\n');
+	assert.equal(countCodeLines(rust, LANGUAGE_MAP['.rs'].comments!), 2);
+});
+
+test('countCodeLines: an unpaired quote cannot turn a later glob into a block comment', () => {
+	const source = ["<p>Don't panic</p>", "const g = 'src/*';", 'const a = 1;', 'const b = 2;'].join('\n');
+	assert.equal(countCodeLines(source, LANGUAGE_MAP['.tsx'].comments!), 4);
+});
+
+test('countCodeLines: template literals still span lines', () => {
+	const source = ['const s = `', '// text, not a comment', '`;'].join('\n');
+	assert.equal(countCodeLines(source, LANGUAGE_MAP['.ts'].comments!), 3);
+});
+
+// ── Comment syntax per language ───────────────────────────────────────────────
+
+test('countCodeLines: comment syntax of each language family leaves only code', () => {
+	const sources: Record<string, string[]> = {
+		'.dart': ['/* a /* nested */ b */', '// c', 'var x = 1;'],
+		'.ex': ['# c', 'x = 1'],
+		'.fs': ['(* a', 'b *)', '// c', 'let x = 1'],
+		'.hs': ['{- a {- nested -} b -}', '-- c', "x' = 1"],
+		'.jl': ['#= a', 'b =#', '# c', 'x = 1'],
+		'.clj': ['; c', '(def x 1)'],
+		'.lua': ['--[[ a', 'b ]]', '-- c', 'local x = 1'],
+		'.ps1': ['<# a', 'b #>', '# c', '$x = 1'],
+		'.tf': ['# a', '// b', '/* c */', 'x = 1'],
+		'.vb': ["' c", 'Dim x = 1'],
+		'.zig': ['// c', 'const x = 1;'],
+	};
+	for (const [ext, lines] of Object.entries(sources)) {
+		assert.equal(countCodeLines(lines.join('\n'), LANGUAGE_MAP[ext].comments!), 1, ext);
+	}
+});

@@ -6,19 +6,14 @@ import { type GitIgnoreRule, isGitIgnored } from './gitignore';
  * Single responsibility: filtering rules (default excludes + gitignore).
  */
 export class LocPathFilter {
-	private readonly excludePatterns: RegExp[];
-
-	constructor() {
-		// Default exclusions - matches common build/dependency directories
-		this.excludePatterns = DEFAULT_EXCLUDES.map((pattern) => {
-			const escaped = escapeRegExp(pattern);
-			return new RegExp(`(^|[\\/])${escaped}($|[\\/])`);
-		});
-	}
-
-	private isExcluded(relativePath: string): boolean {
-		return this.excludePatterns.some((pattern) => pattern.test(relativePath));
-	}
+	/**
+	 * Default exclusions - matches common build/dependency directories at any depth.
+	 * HOT PATH: a single alternation runs for every entry. Both separators are accepted because
+	 * traversal paths use the platform one.
+	 */
+	private readonly excludePattern = new RegExp(
+		`(?:^|[\\\\/])(?:${DEFAULT_EXCLUDES.map(escapeRegExp).join('|')})(?:$|[\\\\/])`,
+	);
 
 	/**
 	 * Returns `true` when `relativePath` should be excluded from the LOC scan.
@@ -29,7 +24,7 @@ export class LocPathFilter {
 	 */
 	shouldSkip(relativePath: string, gitignoreRules: GitIgnoreRule[], isDirectory = true): boolean {
 		// Default excludes are applied before `.gitignore` for a fast common-case skip.
-		return this.isExcluded(relativePath) || isGitIgnored(relativePath, gitignoreRules, isDirectory);
+		return this.excludePattern.test(relativePath) || isGitIgnored(relativePath, gitignoreRules, isDirectory);
 	}
 }
 

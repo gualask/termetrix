@@ -92,3 +92,50 @@ test('gitignore: nested anchored rule matches only at top of subdirectory', asyn
 	// Still does not bleed outside the subdirectory.
 	assert.equal(isGitIgnored('build', nested), false);
 });
+
+test('gitignore: patterns follow git semantics', async (t) => {
+	// Expected values verified with `git check-ignore`.
+	const cases: Array<[pattern: string, path: string, ignored: boolean]> = [
+		// A separator in the middle anchors the pattern.
+		['docs/build', 'docs/build', true],
+		['docs/build', 'packages/x/docs/build', false],
+		// `**` as a whole segment also matches zero directories.
+		['**/gen', 'gen', true],
+		['**/gen', 'src/gen', true],
+		['a/**/b', 'a/b', true],
+		['a/**/b', 'a/1/2/b', true],
+		['a/**/b', 'src/a/b', false],
+		['gen/**', 'gen/a.ts', true],
+		['gen/**', 'gen', false],
+		// Elsewhere it behaves like `*`.
+		['a**b.ts', 'a12b.ts', true],
+		['x**y', 'x/y', false],
+		// Character classes.
+		['[Oo]bj/', 'obj', true],
+		['[Oo]bj/', 'src/Obj', true],
+		['f[0-9].ts', 'f1.ts', true],
+		['f[0-9].ts', 'fa.ts', false],
+		['g[!a].ts', 'gb.ts', true],
+		['g[!a].ts', 'ga.ts', false],
+		['h[]x].ts', 'h].ts', true],
+		// Escapes make the next character literal.
+		['\\!keep.ts', '!keep.ts', true],
+		['\\#note', '#note', true],
+		['sp\\*.ts', 'spx.ts', false],
+		// Regex metacharacters are literal.
+		['dots.d.ts', 'dotsxdxts', false],
+	];
+	for (const [pattern, relativePath, ignored] of cases) {
+		const root = await createTempRoot(t);
+		await fs.writeFile(path.join(root, '.gitignore'), `${pattern}\n`);
+		const rules = await loadGitIgnoreRules(root, new NodeFsPort());
+		assert.equal(isGitIgnored(relativePath, rules), ignored, `${pattern} on ${relativePath}`);
+	}
+});
+
+test('gitignore: an invalid pattern does not discard the other rules', async (t) => {
+	const root = await createTempRoot(t);
+	await fs.writeFile(path.join(root, '.gitignore'), ['[z-a].ts', 'gen', ''].join('\n'));
+	const rules = await loadGitIgnoreRules(root, new NodeFsPort());
+	assert.equal(isGitIgnored('gen', rules), true);
+});

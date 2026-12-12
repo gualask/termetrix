@@ -31,6 +31,11 @@ test('LocPathFilter: skips default excluded directories', async () => {
 	assert.equal(filter.shouldSkip('out/webview/webview.js', noRules), true);
 	assert.equal(filter.shouldSkip('coverage/lcov.info', noRules), true);
 
+	// Traversal paths use the platform separator, so nested folders must match with both.
+	assert.equal(filter.shouldSkip('packages/app/node_modules', noRules), true);
+	assert.equal(filter.shouldSkip('packages\\app\\node_modules', noRules), true);
+	assert.equal(filter.shouldSkip('packages\\app\\distinct', noRules), false);
+
 	// Regression: regex metacharacters in excludes (e.g. `.git`) must be treated literally.
 	assert.equal(filter.shouldSkip('agit/config', noRules), false);
 	assert.equal(filter.shouldSkip('avscode/settings.json', noRules), false);
@@ -44,5 +49,6 @@ test('LocPathFilter: combines .gitignore rules with defaults, including negation
 
 	assert.equal(filter.shouldSkip('generated/a.ts', rules), true);
 	assert.equal(filter.shouldSkip('generated/keep.ts', rules), false);
-	assert.equal(filter.shouldSkip('src/generated/keep.ts', rules), false);
+	// The separator ties the negation to the root folder (verified with `git check-ignore`).
+	assert.equal(filter.shouldSkip('src/generated/keep.ts', rules), true);
 });
