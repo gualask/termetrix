@@ -24,6 +24,5 @@ pnpm-lock.yaml
 pnpm-workspace.yaml
 node_modules/**
 TODO.md
-PRODUCT.md
 media/README.md
 **/.DS_Store
