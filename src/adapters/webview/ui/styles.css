@@ -34,17 +34,39 @@
 	.lang-count {
 		min-width: 0;
 	}
+	.content {
+		padding: 8px;
+	}
+	.tmx-metric-secondary {
+		white-space: normal;
+	}
+	/* Little room per line: a cut path could be mistaken for its sibling. */
+	.tmx-path {
+		display: block;
+	}
+	/* Names take the full width; value and bar move below them. */
+	.size-groupHeaderGrid,
+	.size-table-grid {
+		grid-template-columns: 1fr;
+		gap: 6px;
+	}
+	.size-table-row {
+		padding-left: 10px;
+	}
+	.tmx-sizeMetric {
+		grid-template-columns: 1fr auto;
+	}
+	.tmx-sizeMetricBar {
+		order: -1;
+	}
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.spinner {
-		animation: none;
-	}
-	.tmx-icon-button,
-	.tmx-tooltip,
-	.tmx-sizeMetricVFill,
-	.size-groupHeader,
-	.bar {
-		transition: none;
-	}
+/* VS Code sets this class from its own "reduce motion" setting, which follows the system by default. */
+.vscode-reduce-motion *,
+.vscode-reduce-motion *::before {
+	animation: none;
+	transition: none;
+}
+.vscode-reduce-motion .tmx-progress::before {
+	width: 100%;
 }

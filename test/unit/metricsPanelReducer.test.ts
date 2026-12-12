@@ -40,34 +40,34 @@ test('metricsPanelReducer: deepScanResult updates breakdown without affecting sc
 	assert.equal(state.isCalculatingLOC, false);
 });
 
-test('metricsPanelReducer: update with new scan key clears breakdown; deepScanResult re-populates it', () => {
+test('metricsPanelReducer: a new scan keeps the last breakdown until its own arrives; another project clears it', () => {
 	const scanA = makeScanResult({ rootPath: '/repo', endTime: 1000 });
 	const scanB = makeScanResult({ rootPath: '/repo', endTime: 2000 });
+	const otherProject = makeScanResult({ rootPath: '/other', endTime: 3000 });
+	const breakdownA = { rootPath: '/repo', parents: [] };
+	const breakdownB = { rootPath: '/repo', parents: [] };
 
 	// First scan + breakdown.
 	let state = metricsPanelReducer(initialMetricsPanelState, {
 		type: 'message',
 		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanA } },
 	});
-	state = metricsPanelReducer(state, {
-		type: 'message',
-		message: { type: 'deepScanResult', data: { rootPath: scanA.rootPath, parents: [] } },
-	});
-	assert.ok(state.breakdown);
+	state = metricsPanelReducer(state, { type: 'message', message: { type: 'deepScanResult', data: breakdownA } });
 
-	// New scan result clears stale breakdown.
 	state = metricsPanelReducer(state, {
 		type: 'message',
 		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: scanB } },
 	});
-	assert.equal(state.breakdown, null);
+	assert.equal(state.breakdown, breakdownA);
 
-	// Backend re-sends breakdown for the new scan.
+	state = metricsPanelReducer(state, { type: 'message', message: { type: 'deepScanResult', data: breakdownB } });
+	assert.equal(state.breakdown, breakdownB);
+
 	state = metricsPanelReducer(state, {
 		type: 'message',
-		message: { type: 'deepScanResult', data: { rootPath: scanB.rootPath, parents: [] } },
+		message: { type: 'update', data: { hasRoot: true, isScanning: false, scanResult: otherProject } },
 	});
-	assert.ok(state.breakdown);
+	assert.equal(state.breakdown, null);
 });
 
 test('metricsPanelReducer: cancel with no prior breakdown keeps breakdown null', () => {

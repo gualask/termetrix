@@ -22,11 +22,6 @@ export const initialMetricsPanelState: MetricsPanelInternalState = {
 	error: null,
 };
 
-function getScanKey(scanResult: ViewData['scanResult']): string | undefined {
-	if (!scanResult) return undefined;
-	return `${scanResult.rootPath}:${scanResult.metadata.endTime}`;
-}
-
 function clearProgressData(state: MetricsPanelInternalState): MetricsPanelInternalState {
 	return { ...state, progressData: null };
 }
@@ -45,21 +40,15 @@ function beginSizeScan(state: MetricsPanelInternalState): MetricsPanelInternalSt
 }
 
 function applySizeScanUpdate(state: MetricsPanelInternalState, nextViewData: ViewData): MetricsPanelInternalState {
-	const nextState = clearProgressData({
+	// The backend sends the new breakdown right after this update: until then the last one of the
+	// same project stays, so the rows do not disappear for a moment at the end of every scan.
+	const isSameProject = state.breakdown?.rootPath === nextViewData.scanResult?.rootPath;
+	return clearProgressData({
 		...state,
 		isReady: true,
 		viewData: nextViewData,
+		breakdown: isSameProject ? state.breakdown : null,
 	});
-
-	if (!nextViewData.scanResult) return { ...nextState, breakdown: null };
-
-	const previousScanKey = getScanKey(state.viewData.scanResult);
-	const nextScanKey = getScanKey(nextViewData.scanResult);
-	// A matching key means cancellation restored the last result, so its breakdown stays valid.
-	if (previousScanKey !== undefined && previousScanKey === nextScanKey) return nextState;
-
-	// A new scan invalidates the old breakdown; the backend sends the replacement immediately after this update.
-	return { ...nextState, breakdown: null };
 }
 
 function clearWorkspaceMetrics(state: MetricsPanelInternalState): MetricsPanelInternalState {

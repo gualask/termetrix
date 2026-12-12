@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 import { RowButton } from '../../components/RowButton';
 import { TooltipBubble } from '../../components/TooltipBubble';
+import { formatBytes, formatRowLabel } from '../../utils';
 import { buildSizeMetricTooltipLines, SizeMetric } from './SizeMetric';
 
 interface SizeGroupHeaderProps {
@@ -39,7 +40,7 @@ export function SizeGroupHeader({
 		<RowButton
 			class="size-groupHeader"
 			onClick={onClick}
-			ariaLabel={`Reveal ${name} in Explorer`}
+			ariaLabel={formatRowLabel(name, formatBytes(size), 'Reveal in Explorer')}
 			describedBy={tooltipId}
 		>
 			<TooltipBubble id={tooltipId} lines={tooltipLines} />
@@ -48,11 +49,11 @@ export function SizeGroupHeader({
 					<span class="size-groupHeaderIcon" aria-hidden="true">
 						{icon}
 					</span>
-					<span class="size-groupHeaderText">{name}</span>
+					<span class="size-groupHeaderText tmx-path">{name}</span>
 				</div>
 
 				<div class="size-groupHeaderMetrics">
-					<SizeMetric sizeBytes={size} share={shareOfTotal} variant="total" />
+					<SizeMetric sizeBytes={size} share={shareOfTotal} />
 				</div>
 			</div>
 		</RowButton>

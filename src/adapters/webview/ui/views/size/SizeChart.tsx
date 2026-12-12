@@ -139,8 +139,8 @@ export function SizeChart({ breakdown, totalBytes, onReveal, isLoading }: Props)
 			))}
 			{breakdown.hiddenParents && (
 				<div class="size-chart-hidden-note">
-					+{breakdown.hiddenParents.count} small {breakdown.hiddenParents.count === 1 ? 'directory' : 'directories'} not
-					shown · {formatBytes(breakdown.hiddenParents.bytes)} total
+					+{breakdown.hiddenParents.count} small {breakdown.hiddenParents.count === 1 ? 'folder' : 'folders'} not shown
+					· {formatBytes(breakdown.hiddenParents.bytes)} total
 				</div>
 			)}
 		</div>

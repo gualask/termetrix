@@ -34,7 +34,10 @@ export class EventEmitter<T> {
 }
 
 export class MarkdownString {
-	value = '';
+	constructor(
+		public value = '',
+		public supportThemeIcons = false,
+	) {}
 	appendMarkdown(text: string): this {
 		this.value += text;
 		return this;

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import test from 'node:test';
+import { formatRowLabel } from '../../src/adapters/webview/ui/utils';
 import {
 	formatBreakdownEntryName,
 	formatBreakdownParentPath,
+	formatLoadingLabel,
 	formatOthersName,
+	formatScanSummaryValue,
 } from '../../src/adapters/webview/ui/views/size/sizeFormatters';
 import { SIZE_BREAKDOWN_ROOT_SEGMENT } from '../../src/modules/size/contracts/sizeBreakdown';
 import { computeSizeBreakdown } from '../../src/modules/size/domain/sizeBreakdown/computeSizeBreakdown';
@@ -274,4 +277,20 @@ test('size formatters: rows say whether they count a folder or its loose files',
 	assert.equal(formatOthersName({ folders: 1200 }), 'others (1,200 folders)');
 	assert.equal(formatOthersName({ folders: 1 }), 'others (1 folder)');
 	assert.equal(formatOthersName({ folders: 0 }), 'other files');
+});
+
+test('size formatters: scan counts carry their unit', () => {
+	assert.equal(
+		formatScanSummaryValue({ directoriesScanned: 20_749, duration: 2700 }, 'directoriesScanned'),
+		'20,749 folders',
+	);
+	assert.equal(formatScanSummaryValue({ directoriesScanned: 1, duration: 0 }, 'directoriesScanned'), '1 folder');
+	assert.equal(
+		formatLoadingLabel(true, { bytesScanned: 1024, directoriesScanned: 5321 }),
+		'Scanning… 1.0 KB (5,321 folders)',
+	);
+});
+
+test('row labels: screen readers get the value, not only the action', () => {
+	assert.equal(formatRowLabel('src', '1.0 KB', 'Reveal in Explorer'), 'src, 1.0 KB. Reveal in Explorer');
 });

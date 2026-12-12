@@ -1,14 +1,14 @@
-import { ChevronDown, ChevronRight, Files, FileText, FileX, RefreshCw, Square } from 'lucide-preact';
+import { ChevronDown, ChevronRight, Files, FileText, FileX, LoaderCircle, RefreshCw, Square } from 'lucide-preact';
 import { useMemo } from 'preact/hooks';
 import { EmptyState } from '../../components/EmptyState';
 import { IconButton } from '../../components/IconButton';
 import { InfoTooltip } from '../../components/InfoTooltip';
+import { LoadingState } from '../../components/LoadingState';
 import { MetricsHeader } from '../../components/MetricsHeader';
-import { PanelOverlay } from '../../components/PanelOverlay';
 import { RowButton } from '../../components/RowButton';
 import { ViewLayout } from '../../components/ViewLayout';
 import type { LOCResult } from '../../types';
-import { formatCount } from '../../utils';
+import { formatCount, formatRowLabel } from '../../utils';
 
 const LOC_VISIBLE_LANGUAGES = 3;
 const LOC_VISIBLE_FILES = 3;
@@ -85,9 +85,9 @@ function LocTopFilesSection({ topFiles, onOpenFile, showAll, onToggleShowAll }: 
 					class="file-row"
 					onClick={() => onOpenFile(file.path)}
 					title={`Open ${file.path}`}
-					ariaLabel={`Open ${file.path}`}
+					ariaLabel={formatRowLabel(file.path, `${formatCount(file.lines)} lines`, 'Open file')}
 				>
-					<span class="file-path">{file.path}</span>
+					<span class="file-path tmx-path">{file.path}</span>
 					<span class="file-lines">{formatCount(file.lines)} lines</span>
 				</RowButton>
 			))}
@@ -162,6 +162,15 @@ export function LocView({
 					icon: <FileX size={14} aria-hidden="true" />,
 					content: `${skippedFiles} skipped`,
 				},
+				...(isCalculating && hasData
+					? [
+							{
+								title: 'Scan in progress',
+								icon: <LoaderCircle size={14} class="spinner" aria-hidden="true" />,
+								content: 'Calculating…',
+							},
+						]
+					: []),
 			]}
 			actions={
 				<>
@@ -189,10 +198,16 @@ export function LocView({
 	);
 
 	return (
-		<ViewLayout viewClass="loc-view" header={header} bodyAriaLabel="LOC details" isCollapsed={isCollapsed} scrollable>
-			{isCalculating && <PanelOverlay label="Calculating…" />}
+		<ViewLayout
+			viewClass="loc-view"
+			header={header}
+			bodyAriaLabel="LOC details"
+			isCollapsed={isCollapsed}
+			busyLabel={isCalculating ? 'Calculating lines of code' : undefined}
+			scrollable
+		>
 			{hasData ? (
-				<div inert={isCalculating}>
+				<>
 					<LocByLanguageSection
 						sortedLanguages={sortedLanguages}
 						totalLines={locResult!.totalLines}
@@ -205,15 +220,15 @@ export function LocView({
 						showAll={showAllFiles}
 						onToggleShowAll={onToggleShowAllFiles}
 					/>
-				</div>
+				</>
+			) : isCalculating ? (
+				<LoadingState label="Calculating…" />
 			) : (
-				!isCalculating && (
-					<EmptyState
-						variant="panel"
-						message={hasRoot ? 'No LOC data available.' : 'No workspace folder open.'}
-						hint={hasRoot ? 'Use the recalculate button to scan.' : 'Open a folder or workspace to get started.'}
-					/>
-				)
+				<EmptyState
+					variant="panel"
+					message={hasRoot ? 'No LOC data available.' : 'No workspace folder open.'}
+					hint={hasRoot ? 'Use the recalculate button to scan.' : 'Open a folder or workspace to get started.'}
+				/>
 			)}
 		</ViewLayout>
 	);

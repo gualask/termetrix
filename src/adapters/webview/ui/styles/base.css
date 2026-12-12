@@ -24,7 +24,6 @@ body {
 	--tmx-border: var(--vscode-panel-border);
 	--tmx-row-hover: var(--vscode-list-hoverBackground, rgba(127, 127, 127, 0.12));
 	--tmx-row-hover-border: var(--vscode-focusBorder, var(--tmx-border));
-	--tmx-overlay: rgba(0, 0, 0, 0.02);
 	--tmx-hover-bg: var(--vscode-toolbar-hoverBackground, var(--tmx-row-hover));
 	--tmx-radius-sm: 4px;
 	--tmx-radius-md: 6px;
@@ -37,10 +36,9 @@ body {
 	--tmx-font-metric: 1.65rem;
 	--tmx-font-metric-sm: 1.5rem;
 	--tmx-sizeMetric-col-width: 112px;
-	--tmx-sizeMetric-total-fill: var(--vscode-progressBar-background);
-	--tmx-sizeMetric-total-track: var(--tmx-surface-1);
-	--tmx-sizeMetric-parent-fill: var(--vscode-foreground);
-	--tmx-sizeMetric-parent-track: var(--tmx-surface-1);
+	/* Share bars, in LOC and Size alike. */
+	--tmx-share-fill: var(--vscode-charts-blue, var(--vscode-progressBar-background));
+	--tmx-share-track: var(--tmx-surface-1);
 }
 
 @supports (color: color-mix(in srgb, white 50%, black)) {
@@ -50,14 +48,7 @@ body {
 		--tmx-border: color-mix(in srgb, var(--vscode-panel-border) 85%, var(--vscode-foreground) 15%);
 		--tmx-row-hover: var(--vscode-list-hoverBackground);
 		--tmx-row-hover-border: var(--vscode-panel-border);
-		--tmx-overlay: color-mix(in srgb, var(--tmx-canvas) 94%, var(--vscode-foreground) 6%);
-		--tmx-sizeMetric-total-track: color-mix(in srgb, var(--tmx-sizeMetric-total-fill) 14%, var(--tmx-surface-1) 86%);
-		--tmx-sizeMetric-parent-fill: color-mix(
-			in srgb,
-			var(--vscode-foreground) 88%,
-			var(--vscode-charts-blue, var(--vscode-progressBar-background)) 12%
-		);
-		--tmx-sizeMetric-parent-track: color-mix(in srgb, var(--tmx-sizeMetric-parent-fill) 12%, var(--tmx-surface-1) 88%);
+		--tmx-share-track: color-mix(in srgb, var(--tmx-share-fill) 20%, transparent);
 	}
 }
 
@@ -74,4 +65,8 @@ body {
 	flex-direction: column;
 	gap: 16px;
 	padding: 16px;
+	/* On wide editors a value must stay close enough to its name to be read as one row. */
+	width: 100%;
+	max-width: 960px;
+	margin: 0 auto;
 }

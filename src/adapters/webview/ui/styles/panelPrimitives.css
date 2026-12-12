@@ -43,17 +43,70 @@
 	padding: 8px 0 0;
 }
 
-.tmx-panel-overlay {
+/* Scan in progress: a line under the header, so the data below stays readable. */
+.tmx-progress {
+	position: relative;
+	height: 2px;
+	margin-bottom: -2px;
+	overflow: hidden;
+	/* Short scans end before the line would appear. */
+	animation: tmx-appear 0s 0.2s both;
+}
+
+.tmx-progress::before {
+	content: "";
 	position: absolute;
 	inset: 0;
+	width: 20%;
+	background: var(--vscode-progressBar-background);
+	animation: tmx-progress 1.8s linear infinite;
+}
+
+@keyframes tmx-appear {
+	from {
+		visibility: hidden;
+	}
+}
+
+@keyframes tmx-progress {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(500%);
+	}
+}
+
+.tmx-loading {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 	gap: 10px;
-	color: var(--vscode-foreground);
-	background: var(--tmx-overlay);
-	opacity: 1;
+	min-height: 160px;
+	padding: 24px 16px;
+	color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+	font-size: var(--tmx-font-small);
+}
+
+.tmx-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Paths differ in their last part, so they wrap once before being cut. */
+.tmx-path {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	min-width: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	font-family: var(--vscode-editor-font-family);
 }
 
 .tmx-hero {

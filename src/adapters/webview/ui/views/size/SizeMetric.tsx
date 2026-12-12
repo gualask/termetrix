@@ -15,7 +15,6 @@ interface SizeMetricInfo {
 interface SizeMetricProps {
 	sizeBytes: number;
 	share?: number; // 0..1
-	variant: SizeMetricVariant;
 }
 
 function formatPercent(value: number): string {
@@ -50,15 +49,15 @@ export function buildSizeMetricTooltipLines(props: SizeMetricInfo): string[] {
 	return lines;
 }
 
-export function SizeMetric({ sizeBytes, share, variant }: SizeMetricProps) {
+export function SizeMetric({ sizeBytes, share }: SizeMetricProps) {
 	const { showShare, clampedShare } = validateShare(share);
 
 	return (
-		<div class={`tmx-sizeMetric tmx-sizeMetric--${variant}`}>
+		<div class="tmx-sizeMetric">
 			<div class="tmx-sizeMetricValue">{formatBytes(sizeBytes)}</div>
 			{showShare && (
-				<div class="tmx-sizeMetricVBar" aria-hidden="true">
-					<div class="tmx-sizeMetricVFill" style={{ transform: `scaleY(${clampedShare})` }} />
+				<div class="tmx-sizeMetricBar" aria-hidden="true">
+					<div class="tmx-sizeMetricFill" style={{ transform: `scaleX(${clampedShare})` }} />
 				</div>
 			)}
 		</div>

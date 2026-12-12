@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { TooltipBubble } from '../../components/TooltipBubble';
+import { formatBytes, formatRowLabel } from '../../utils';
 import { SizeMetric } from './SizeMetric';
 
 type SizeTableRowKind = 'entry' | 'others';
@@ -38,13 +39,13 @@ export function SizeTableRow({
 					<span class="size-table-icon" aria-hidden="true">
 						{icon}
 					</span>
-					<span class="size-table-name">{name}</span>
+					<span class="size-table-name tmx-path">{name}</span>
 				</div>
 				{subtitle && <div class="size-table-subtitle">{subtitle}</div>}
 			</div>
 
 			<div class="size-table-metricsCell">
-				<SizeMetric sizeBytes={size} share={share} variant="parent" />
+				<SizeMetric sizeBytes={size} share={share} />
 			</div>
 		</div>
 	);
@@ -63,7 +64,7 @@ export function SizeTableRow({
 			type="button"
 			class={`tmx-row size-table-row size-table-row--${kind}`}
 			onClick={onClick}
-			aria-label={`Reveal ${name} in Explorer`}
+			aria-label={formatRowLabel(name, formatBytes(size), 'Reveal in Explorer')}
 			title={title}
 		>
 			{content}

@@ -1,6 +1,10 @@
 import { SIZE_BREAKDOWN_ROOT_SEGMENT, type SizeBreakdownEntry, type SizeBreakdownOthers } from '../../../protocol';
 import { formatBytes, formatCount } from '../../utils';
 
+function formatFolderCount(count: number): string {
+	return `${formatCount(count)} ${count === 1 ? 'folder' : 'folders'}`;
+}
+
 export function validateShare(share?: number): { showShare: boolean; clampedShare: number } {
 	const showShare = typeof share === 'number' && Number.isFinite(share);
 	const clampedShare = showShare ? Math.max(0, Math.min(1, share!)) : 0;
@@ -18,7 +22,7 @@ export function formatBreakdownEntryName({ kind, path }: Pick<SizeBreakdownEntry
 
 export function formatOthersName({ folders }: Pick<SizeBreakdownOthers, 'folders'>): string {
 	if (folders === 0) return 'other files';
-	return `others (${formatCount(folders)} ${folders === 1 ? 'folder' : 'folders'})`;
+	return `others (${formatFolderCount(folders)})`;
 }
 
 export function formatLoadingLabel(
@@ -27,7 +31,7 @@ export function formatLoadingLabel(
 ): string {
 	if (isScanning) {
 		if (!progressData) return 'Scanning…';
-		return `Scanning… ${formatBytes(progressData.bytesScanned)} (${formatCount(progressData.directoriesScanned)} directories)`;
+		return `Scanning… ${formatBytes(progressData.bytesScanned)} (${formatFolderCount(progressData.directoriesScanned)})`;
 	}
 	return 'Preparing…';
 }
@@ -37,6 +41,6 @@ export function formatScanSummaryValue(
 	key: 'directoriesScanned' | 'duration',
 ): string {
 	if (!metadata) return '—';
-	if (key === 'directoriesScanned') return formatCount(metadata.directoriesScanned);
+	if (key === 'directoriesScanned') return formatFolderCount(metadata.directoriesScanned);
 	return `${(metadata.duration / 1000).toFixed(1)}s`;
 }

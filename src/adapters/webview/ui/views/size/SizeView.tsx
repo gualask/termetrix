@@ -14,8 +14,8 @@ import {
 import { EmptyState } from '../../components/EmptyState';
 import { IconButton } from '../../components/IconButton';
 import { InfoTooltip } from '../../components/InfoTooltip';
+import { LoadingState } from '../../components/LoadingState';
 import { MetricsHeader } from '../../components/MetricsHeader';
-import { PanelOverlay } from '../../components/PanelOverlay';
 import { ViewLayout } from '../../components/ViewLayout';
 import { useRelativeTime } from '../../hooks/useRelativeTime';
 import type { ProgressData, SizeBreakdownResult, ViewData } from '../../types';
@@ -23,7 +23,7 @@ import { formatBytes, formatCount, formatIncompleteReason } from '../../utils';
 import { SizeChart } from './SizeChart';
 import { formatLoadingLabel, formatScanSummaryValue } from './sizeFormatters';
 
-const SIZE_TOOLTIP_LINES = ['Top directories by disk usage', 'Only the heaviest are listed'];
+const SIZE_TOOLTIP_LINES = ['Top folders by disk usage', 'Only the heaviest are listed'];
 
 interface Props {
 	viewData: ViewData;
@@ -46,7 +46,6 @@ export function SizeView({
 }: Props) {
 	const scanResult = viewData.scanResult;
 	const { hasRoot } = viewData;
-	const isRefreshing = viewData.isScanning;
 	const showIncompleteWarning = Boolean(scanResult?.incomplete && !viewData.isScanning);
 	const scannedLabel = useRelativeTime(scanResult?.metadata.endTime);
 	const loadingLabel = formatLoadingLabel(viewData.isScanning, progressData);
@@ -64,7 +63,7 @@ export function SizeView({
 			}}
 			secondary={[
 				{
-					title: 'Directories scanned',
+					title: 'Folders scanned',
 					icon: <Folder size={14} aria-hidden="true" />,
 					content: formatScanSummaryValue(scanResult?.metadata, 'directoriesScanned'),
 				},
@@ -84,6 +83,15 @@ export function SizeView({
 					: []),
 				...(scannedLabel && !viewData.isScanning
 					? [{ title: 'Last scanned', icon: <Clock size={14} aria-hidden="true" />, content: scannedLabel }]
+					: []),
+				...(scanResult && viewData.isScanning
+					? [
+							{
+								title: 'Scan in progress',
+								icon: <LoaderCircle size={14} class="spinner" aria-hidden="true" />,
+								content: loadingLabel,
+							},
+						]
 					: []),
 			]}
 			actions={
@@ -112,7 +120,13 @@ export function SizeView({
 	);
 
 	return (
-		<ViewLayout viewClass="size-view" header={header} bodyAriaLabel="Directory breakdown" isCollapsed={isCollapsed}>
+		<ViewLayout
+			viewClass="size-view"
+			header={header}
+			bodyAriaLabel="Folder breakdown"
+			isCollapsed={isCollapsed}
+			busyLabel={viewData.isScanning ? 'Scanning project size' : undefined}
+		>
 			{!hasRoot ? (
 				<EmptyState
 					variant="panel"
@@ -120,7 +134,7 @@ export function SizeView({
 					hint="Open a folder or workspace to get started."
 				/>
 			) : breakdown ? (
-				// Breakdown data available: show chart, overlay on top during refresh
+				// During a refresh the last breakdown stays visible and usable until the new one replaces it.
 				<div class="tmx-panel-card tmx-panel-fixed">
 					{showIncompleteWarning && (
 						<div class="warning-banner">
@@ -128,24 +142,17 @@ export function SizeView({
 							<span>Scan incomplete: {formatIncompleteReason(scanResult?.incompleteReason)}</span>
 						</div>
 					)}
-					<div inert={isRefreshing}>
-						<SizeChart
-							breakdown={breakdown}
-							totalBytes={scanResult?.totalBytes ?? 0}
-							onReveal={onRevealInExplorer}
-							isLoading={isRefreshing}
-						/>
-					</div>
-					{isRefreshing && <PanelOverlay label={loadingLabel} />}
+					<SizeChart
+						breakdown={breakdown}
+						totalBytes={scanResult?.totalBytes ?? 0}
+						onReveal={onRevealInExplorer}
+						isLoading={viewData.isScanning}
+					/>
 				</div>
 			) : !scanResult && !viewData.isScanning ? (
 				<EmptyState variant="panel" message="Project size not scanned yet." hint="Use the refresh button to scan." />
 			) : (
-				// No breakdown yet: inline loading with its own height
-				<div class="tmx-breakdown-loading" aria-live="polite">
-					<LoaderCircle size={28} class="spinner" />
-					<span>{loadingLabel}</span>
-				</div>
+				<LoadingState label={loadingLabel} />
 			)}
 		</ViewLayout>
 	);

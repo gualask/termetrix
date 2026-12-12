@@ -2,6 +2,11 @@ import { formatBytes, formatCount, formatIncompleteReason } from '../../presenta
 
 export { formatBytes, formatCount, formatIncompleteReason };
 
+/** Accessible name of a row: `aria-label` replaces the row's content, so it must repeat the value. */
+export function formatRowLabel(name: string, value: string, action: string): string {
+	return `${name}, ${value}. ${action}`;
+}
+
 export function formatRelativeTime(endTime: number, now: number): string {
 	const elapsed = now - endTime;
 	if (elapsed < 30_000) return 'just now';

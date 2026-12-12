@@ -16,6 +16,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 - A subfolder that holds nearly everything, such as `node_modules/.pnpm`, is replaced in the size breakdown by what it contains
 - Files directly in the project root appear in the size breakdown when they weigh as much as a listed folder
 - Hovering a row of the size breakdown shows its full path and the name of its largest file
+- The last results stay visible and usable while a new scan runs, with its progress shown in the section header
+- The size breakdown shows shares as horizontal bars, in the same color as the LOC bars
+- The panel content no longer stretches across wide editors
 - Faster LOC scans, especially in projects with many `.gitignore` rules
 - LOC is recounted when the project root changes while the panel is open (`termetrix.panel.autoScanLoc`)
 - The status bar tooltip shows the date and time of the last scan
@@ -34,6 +37,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 - `termetrix.autoRefresh.minutes` set to 0, or to a very large value, rescanned continuously
 - LOC follows git for `.gitignore` patterns with character classes (`[Oo]bj/`), `**/`, inner separators (`docs/build`) and escaped `\!`
 - On Windows, LOC included nested `node_modules`, `dist` and other default-excluded folders
+- In narrow panels, different folders could look the same because their names were cut
+- Screen readers did not announce folder sizes and file line counts in the panel
+- The panel ignored the VS Code setting that reduces motion
+- The status bar tooltip showed `$(warning)` and `$(info)` as text instead of icons
 - An unpaired quote, as in JSX text or Rust lifetimes, altered comment detection in the rest of the file
 
 ## [1.1.1] - 2026-07-17

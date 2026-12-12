@@ -39,3 +39,22 @@ test('status bar tooltip: names the folder only when a label is given', () => {
 test('status bar tooltip: counts do not depend on the system locale', () => {
 	assert.match(renderTooltip(), /20,749/);
 });
+
+test('status bar tooltip: the incomplete-scan warning is rendered as an icon', () => {
+	const { tooltip } = new MetricsStatusBarRenderer(formatBytes).render({
+		rootPath: '/repo',
+		isScanning: false,
+		progress: undefined,
+		scanResult: {
+			rootPath: '/repo',
+			totalBytes: 2048,
+			metadata: { startTime: END_TIME, endTime: END_TIME, duration: 0, directoriesScanned: 300 },
+			incomplete: true,
+			incompleteReason: 'dir_limit',
+			skippedCount: 0,
+		},
+	});
+	const { value, supportThemeIcons } = tooltip as vscode.MarkdownString;
+	assert.match(value, /\$\(warning\)/);
+	assert.equal(supportThemeIcons, true);
+});

@@ -1,16 +1,3 @@
-/* Breakdown loading (inline, no content underneath) */
-.tmx-breakdown-loading {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 10px;
-	min-height: 160px;
-	padding: 24px 16px;
-	color: var(--vscode-descriptionForeground, var(--vscode-foreground));
-	font-size: var(--tmx-font-small);
-}
-
 .size-groupHeader {
 	position: relative;
 }
@@ -23,11 +10,10 @@
 	transform: translateY(0);
 }
 
-/* Size metric (value + micro progress bar, metadata via tooltip) */
+/* Size metric: value with its share bar below */
 .tmx-sizeMetric {
 	display: grid;
-	grid-template-columns: 1fr 10px;
-	column-gap: 8px;
+	gap: 6px;
 	align-items: center;
 	width: 100%;
 	min-width: 0;
@@ -37,37 +23,23 @@
 	font-weight: 750;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
-	width: 100%;
 	text-align: right;
 }
 
-.tmx-sizeMetricVBar {
-	width: 10px;
-	height: 24px;
-	background: var(--tmx-sizeMetric-track);
-	border: 1px solid var(--tmx-border);
+.tmx-sizeMetricBar {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--tmx-share-track);
 	overflow: hidden;
-	display: flex;
-	flex-direction: column;
-	justify-content: flex-end;
 }
 
-.tmx-sizeMetricVFill {
+.tmx-sizeMetricFill {
 	width: 100%;
 	height: 100%;
-	background: var(--tmx-sizeMetric-fill);
-	transform: scaleY(0);
-	transform-origin: bottom;
+	background: var(--tmx-share-fill);
+	transform: scaleX(0);
+	transform-origin: left;
 	transition: transform 0.18s ease;
-}
-
-.tmx-sizeMetric--total {
-	--tmx-sizeMetric-fill: var(--tmx-sizeMetric-total-fill);
-	--tmx-sizeMetric-track: var(--tmx-sizeMetric-total-track);
-}
-.tmx-sizeMetric--parent {
-	--tmx-sizeMetric-fill: var(--tmx-sizeMetric-parent-fill);
-	--tmx-sizeMetric-track: var(--tmx-sizeMetric-parent-track);
 }
 
 /* Size Chart */
@@ -160,15 +132,6 @@
 	justify-content: center;
 	flex-shrink: 0;
 	opacity: 0.9;
-}
-
-.size-groupHeaderText,
-.size-table-name {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-family: var(--vscode-editor-font-family);
 }
 
 .size-groupHeaderText {

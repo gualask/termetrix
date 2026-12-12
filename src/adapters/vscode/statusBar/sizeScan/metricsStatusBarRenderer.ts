@@ -46,7 +46,8 @@ export class MetricsStatusBarRenderer {
 	 * @returns Rich MarkdownString tooltip.
 	 */
 	private createRichTooltip(scanResult: ScanResult, rootLabel: string | undefined): vscode.MarkdownString {
-		const tooltip = new vscode.MarkdownString();
+		// Theme icons are opt-in: without them `$(warning)` is shown as text.
+		const tooltip = new vscode.MarkdownString(undefined, true);
 
 		if (rootLabel) tooltip.appendMarkdown('**Folder**: ').appendText(rootLabel).appendMarkdown('\n\n');
 
